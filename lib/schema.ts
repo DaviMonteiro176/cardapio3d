@@ -1,0 +1,90 @@
+/**
+ * Esquema do banco. Todo comando usa IF NOT EXISTS, então pode rodar a cada
+ * inicialização sem apagar nada. Valores em dinheiro ficam em centavos (inteiro).
+ */
+export const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS restaurantes (
+  id            SERIAL PRIMARY KEY,
+  slug          TEXT NOT NULL UNIQUE,
+  nome          TEXT NOT NULL,
+  pin_hash      TEXT NOT NULL,
+  taxa_servico  BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS mesas (
+  id              SERIAL PRIMARY KEY,
+  restaurante_id  INTEGER NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE,
+  numero          INTEGER NOT NULL CHECK (numero > 0),
+  token           TEXT NOT NULL UNIQUE,
+  UNIQUE (restaurante_id, numero)
+);
+
+CREATE TABLE IF NOT EXISTS categorias (
+  id              SERIAL PRIMARY KEY,
+  restaurante_id  INTEGER NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE,
+  nome            TEXT NOT NULL,
+  ordem           INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS pratos (
+  id               SERIAL PRIMARY KEY,
+  restaurante_id   INTEGER NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE,
+  categoria_id     INTEGER NOT NULL REFERENCES categorias(id) ON DELETE CASCADE,
+  nome             TEXT NOT NULL,
+  descricao        TEXT NOT NULL DEFAULT '',
+  preco_centavos   INTEGER NOT NULL CHECK (preco_centavos >= 0),
+  foto_url         TEXT,
+  serve            INTEGER NOT NULL DEFAULT 1 CHECK (serve > 0),
+  diametro_cm      INTEGER CHECK (diametro_cm IS NULL OR diametro_cm > 0),
+  modelo_glb_url   TEXT,
+  modelo_usdz_url  TEXT,
+  disponivel       BOOLEAN NOT NULL DEFAULT TRUE,
+  ordem            INTEGER NOT NULL DEFAULT 0
+);
+
+-- Uma "sessão" é a ocupação de uma mesa, do primeiro pedido até a conta fechada.
+CREATE TABLE IF NOT EXISTS sessoes_mesa (
+  id                   SERIAL PRIMARY KEY,
+  mesa_id              INTEGER NOT NULL REFERENCES mesas(id) ON DELETE CASCADE,
+  status               TEXT NOT NULL CHECK (status IN ('aguardando_aprovacao','aberta','fechada','recusada')),
+  aberta_em            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  fechada_em           TIMESTAMPTZ,
+  forma_pagamento      TEXT CHECK (forma_pagamento IS NULL OR forma_pagamento IN ('pix','cartao','dinheiro','outro')),
+  total_pago_centavos  INTEGER
+);
+
+-- No máximo uma sessão ativa por mesa.
+CREATE UNIQUE INDEX IF NOT EXISTS sessao_ativa_por_mesa
+  ON sessoes_mesa (mesa_id) WHERE status IN ('aguardando_aprovacao','aberta');
+
+CREATE TABLE IF NOT EXISTS pedidos (
+  id             SERIAL PRIMARY KEY,
+  sessao_id      INTEGER NOT NULL REFERENCES sessoes_mesa(id) ON DELETE CASCADE,
+  nome_cliente   TEXT NOT NULL DEFAULT '',
+  observacao     TEXT NOT NULL DEFAULT '',
+  status         TEXT NOT NULL CHECK (status IN ('aguardando_aprovacao','recebido','preparando','pronto','entregue','recusado')),
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS pedidos_por_sessao ON pedidos (sessao_id);
+
+CREATE TABLE IF NOT EXISTS itens_pedido (
+  id              SERIAL PRIMARY KEY,
+  pedido_id       INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+  prato_id        INTEGER REFERENCES pratos(id) ON DELETE SET NULL,
+  nome            TEXT NOT NULL,
+  preco_centavos  INTEGER NOT NULL CHECK (preco_centavos >= 0),
+  quantidade      INTEGER NOT NULL CHECK (quantidade > 0),
+  observacao      TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS chamados (
+  id         SERIAL PRIMARY KEY,
+  sessao_id  INTEGER NOT NULL REFERENCES sessoes_mesa(id) ON DELETE CASCADE,
+  tipo       TEXT NOT NULL CHECK (tipo IN ('garcom','conta')),
+  status     TEXT NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto','atendido')),
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`;

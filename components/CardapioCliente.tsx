@@ -1,0 +1,254 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import type { Categoria, Prato } from "@/lib/cardapio";
+import { formatarReais } from "@/lib/dinheiro";
+import { enviar } from "./cliente-api";
+
+const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
+
+type ItemCarrinho = { prato: Prato; quantidade: number; observacao: string };
+
+type Props = { token: string; restaurante: string; mesa: number; categorias: Categoria[] };
+
+export function iniciais(nome: string): string {
+  return nome
+    .split(/\s+/)
+    .filter((p) => p.length > 2)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("") || nome.slice(0, 1).toUpperCase();
+}
+
+function FotoPrato({ prato, grande = false }: { prato: Prato; grande?: boolean }) {
+  const estilo = grande ? { width: "100%", height: 220 } : undefined;
+  if (prato.foto_url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="prato-foto" style={estilo} src={prato.foto_url} alt={prato.nome} loading="lazy" />;
+  }
+  return (
+    <div className="prato-foto" style={estilo} aria-hidden>
+      {iniciais(prato.nome)}
+    </div>
+  );
+}
+
+function Tamanho({ prato }: { prato: Prato }) {
+  const partes: string[] = [];
+  partes.push(prato.serve === 1 ? "Serve 1 pessoa" : `Serve ${prato.serve} pessoas`);
+  if (prato.diametro_cm) partes.push(`prato de ${prato.diametro_cm} cm`);
+  return <span className="suave pequeno">{partes.join(" · ")}</span>;
+}
+
+export default function CardapioCliente({ token, restaurante, mesa, categorias }: Props) {
+  const router = useRouter();
+  const [carrinho, setCarrinho] = useState<Map<number, ItemCarrinho>>(new Map());
+  const [aberto, setAberto] = useState<Prato | null>(null);
+  const [verCarrinho, setVerCarrinho] = useState(false);
+  const [nome, setNome] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNome(localStorage.getItem("cardapio_nome") ?? "");
+  }, []);
+
+  const itens = useMemo(() => [...carrinho.values()], [carrinho]);
+  const total = itens.reduce((s, i) => s + i.prato.preco_centavos * i.quantidade, 0);
+  const qtdTotal = itens.reduce((s, i) => s + i.quantidade, 0);
+
+  function mudar(prato: Prato, delta: number) {
+    setCarrinho((atual) => {
+      const novo = new Map(atual);
+      const item = novo.get(prato.id) ?? { prato, quantidade: 0, observacao: "" };
+      const quantidade = Math.min(20, item.quantidade + delta);
+      if (quantidade <= 0) novo.delete(prato.id);
+      else novo.set(prato.id, { ...item, quantidade });
+      return novo;
+    });
+  }
+
+  function observar(pratoId: number, observacao: string) {
+    setCarrinho((atual) => {
+      const novo = new Map(atual);
+      const item = novo.get(pratoId);
+      if (item) novo.set(pratoId, { ...item, observacao });
+      return novo;
+    });
+  }
+
+  async function enviarPedido() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      localStorage.setItem("cardapio_nome", nome.trim());
+      await enviar(`/api/mesa/${token}/pedidos`, {
+        nomeCliente: nome,
+        itens: itens.map((i) => ({ pratoId: i.prato.id, quantidade: i.quantidade, observacao: i.observacao })),
+      });
+      setCarrinho(new Map());
+      router.push(`/m/${token}/pedido`);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main className="pagina">
+      <div className="topo">
+        <h1>{restaurante}</h1>
+        <span className="selo destaque">Mesa {mesa}</span>
+      </div>
+      <p className="pequeno">
+        <Link href={`/m/${token}/pedido`}>Acompanhar pedidos e conta da mesa</Link>
+      </p>
+
+      <nav className="abas" aria-label="Categorias">
+        {categorias.map((c) => (
+          <a key={c.id} href={`#cat-${c.id}`}>
+            {c.nome}
+          </a>
+        ))}
+      </nav>
+
+      {categorias.length === 0 && <p className="suave">O cardápio ainda está vazio.</p>}
+
+      {categorias.map((c) => (
+        <section key={c.id} id={`cat-${c.id}`} style={{ scrollMarginTop: 56 }}>
+          <h2>{c.nome}</h2>
+          <div className="lista">
+            {c.pratos.map((p) => {
+              const noCarrinho = carrinho.get(p.id)?.quantidade ?? 0;
+              return (
+                <button key={p.id} className="cartao prato" onClick={() => setAberto(p)}>
+                  <FotoPrato prato={p} />
+                  <span className="prato-info">
+                    <span className="prato-nome">{p.nome}</span>
+                    <span className="suave pequeno">{p.descricao}</span>
+                    <Tamanho prato={p} />
+                    <span className="linha" style={{ marginTop: "auto" }}>
+                      <span className="preco">{formatarReais(p.preco_centavos)}</span>
+                      {p.modelo_glb_url && <span className="selo destaque">Ver na mesa</span>}
+                      {noCarrinho > 0 && <span className="selo ok">{noCarrinho} no pedido</span>}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      {qtdTotal > 0 && (
+        <div className="barra-fixa">
+          <div className="conteudo">
+            <button className="primario" onClick={() => setVerCarrinho(true)}>
+              Ver pedido ({qtdTotal}) · {formatarReais(total)}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {aberto && (
+        <div className="folha-fundo" onClick={() => setAberto(null)}>
+          <div className="folha" role="dialog" aria-label={aberto.nome} onClick={(e) => e.stopPropagation()}>
+            {aberto.modelo_glb_url ? (
+              <div style={{ position: "relative" }}>
+                <VerNaMesa nome={aberto.nome} glb={aberto.modelo_glb_url} usdz={aberto.modelo_usdz_url} />
+              </div>
+            ) : (
+              <FotoPrato prato={aberto} grande />
+            )}
+            <h2 style={{ marginBottom: 4 }}>{aberto.nome}</h2>
+            <p className="suave" style={{ marginTop: 0 }}>
+              {aberto.descricao}
+            </p>
+            <p>
+              <Tamanho prato={aberto} />
+            </p>
+            {aberto.modelo_glb_url && (
+              <p className="suave pequeno">Imagem ilustrativa em tamanho real. O prato servido pode variar um pouco.</p>
+            )}
+            <div className="linha" style={{ alignItems: "center" }}>
+              <span className="preco">{formatarReais(aberto.preco_centavos)}</span>
+              <span className="quantidade">
+                <button aria-label="Tirar um" onClick={() => mudar(aberto, -1)}>
+                  −
+                </button>
+                <strong>{carrinho.get(aberto.id)?.quantidade ?? 0}</strong>
+                <button aria-label="Pôr mais um" onClick={() => mudar(aberto, 1)}>
+                  +
+                </button>
+              </span>
+            </div>
+            {carrinho.has(aberto.id) && (
+              <p>
+                <input
+                  placeholder="Observação (ex.: sem cebola)"
+                  maxLength={200}
+                  value={carrinho.get(aberto.id)?.observacao ?? ""}
+                  onChange={(e) => observar(aberto.id, e.target.value)}
+                />
+              </p>
+            )}
+            <button className="primario" style={{ width: "100%" }} onClick={() => setAberto(null)}>
+              {carrinho.has(aberto.id) ? "Continuar escolhendo" : "Fechar"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {verCarrinho && (
+        <div className="folha-fundo" onClick={() => setVerCarrinho(false)}>
+          <div className="folha" role="dialog" aria-label="Seu pedido" onClick={(e) => e.stopPropagation()}>
+            <h2>Seu pedido</h2>
+            <div className="lista">
+              {itens.map((i) => (
+                <div key={i.prato.id} className="linha" style={{ alignItems: "center" }}>
+                  <span>
+                    <strong>{i.prato.nome}</strong>
+                    {i.observacao && <span className="suave pequeno"> · {i.observacao}</span>}
+                    <br />
+                    <span className="suave pequeno">{formatarReais(i.prato.preco_centavos * i.quantidade)}</span>
+                  </span>
+                  <span className="quantidade">
+                    <button aria-label={`Tirar um ${i.prato.nome}`} onClick={() => mudar(i.prato, -1)}>
+                      −
+                    </button>
+                    <strong>{i.quantidade}</strong>
+                    <button aria-label={`Pôr mais um ${i.prato.nome}`} onClick={() => mudar(i.prato, 1)}>
+                      +
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="linha total">
+              <span>Total</span>
+              <span>{formatarReais(total)}</span>
+            </p>
+            <label className="pequeno suave" htmlFor="nome">
+              Seu nome (para o garçom saber de quem é)
+            </label>
+            <input id="nome" value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ana" />
+            {erro && <p className="erro">{erro}</p>}
+            <p className="suave pequeno">O pagamento é feito no caixa ou com o garçom, como de costume.</p>
+            <button
+              className="primario"
+              style={{ width: "100%" }}
+              disabled={enviando || itens.length === 0}
+              onClick={enviarPedido}
+            >
+              {enviando ? "Enviando…" : "Enviar para a cozinha"}
+            </button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

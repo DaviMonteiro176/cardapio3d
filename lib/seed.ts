@@ -1,0 +1,75 @@
+/**
+ * Restaurante de demonstração ("Bar Demo"), criado só se ainda não existir.
+ * As mesas da demo têm códigos fixos (demo-mesa-1 a demo-mesa-6) para facilitar
+ * testar pelo navegador. Restaurantes reais recebem códigos aleatórios.
+ */
+import type { Db } from "./db";
+import { hashPin } from "./auth";
+
+export const SLUG_DEMO = "bar-demo";
+export const PIN_DEMO = "1234";
+
+type PratoSemente = {
+  nome: string;
+  descricao: string;
+  preco: number;
+  serve?: number;
+  diametro?: number;
+};
+
+const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
+  {
+    categoria: "Petiscos",
+    pratos: [
+      { nome: "Batata frita", descricao: "Porção crocante com sal e alecrim.", preco: 3200, serve: 2, diametro: 24 },
+      { nome: "Pastel de angu", descricao: "Seis unidades, recheio de carne.", preco: 2800, serve: 2, diametro: 26 },
+      { nome: "Bolinho de feijoada", descricao: "Oito unidades com couve crocante.", preco: 3400, serve: 3, diametro: 26 },
+    ],
+  },
+  {
+    categoria: "Pratos",
+    pratos: [
+      { nome: "Tropeiro", descricao: "Feijão tropeiro, torresmo, ovo e couve.", preco: 4900, serve: 1, diametro: 27 },
+      { nome: "Frango com quiabo", descricao: "Com angu e arroz.", preco: 4600, serve: 1, diametro: 27 },
+      { nome: "Filé à parmegiana", descricao: "Com arroz e fritas.", preco: 8900, serve: 2, diametro: 32 },
+    ],
+  },
+  {
+    categoria: "Bebidas",
+    pratos: [
+      { nome: "Suco de laranja", descricao: "Copo de 400 ml.", preco: 900 },
+      { nome: "Refrigerante lata", descricao: "350 ml.", preco: 700 },
+      { nome: "Cerveja 600 ml", descricao: "Gelada.", preco: 1600 },
+    ],
+  },
+];
+
+export async function semearDemo(db: Db): Promise<void> {
+  const existentes = await db.query<{ id: number }>("SELECT id FROM restaurantes WHERE slug = $1", [SLUG_DEMO]);
+  if (existentes.length > 0) return;
+
+  await db.transaction(async (tx) => {
+    const [r] = await tx.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ($1, $2, $3) RETURNING id",
+      [SLUG_DEMO, "Bar Demo", hashPin(PIN_DEMO)],
+    );
+    for (let n = 1; n <= 6; n++) {
+      await tx.query("INSERT INTO mesas (restaurante_id, numero, token) VALUES ($1, $2, $3)", [r.id, n, `demo-mesa-${n}`]);
+    }
+    let ordemCat = 0;
+    for (const bloco of CARDAPIO) {
+      const [c] = await tx.query<{ id: number }>(
+        "INSERT INTO categorias (restaurante_id, nome, ordem) VALUES ($1, $2, $3) RETURNING id",
+        [r.id, bloco.categoria, ordemCat++],
+      );
+      let ordem = 0;
+      for (const p of bloco.pratos) {
+        await tx.query(
+          `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, ordem)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [r.id, c.id, p.nome, p.descricao, p.preco, p.serve ?? 1, p.diametro ?? null, ordem++],
+        );
+      }
+    }
+  });
+}

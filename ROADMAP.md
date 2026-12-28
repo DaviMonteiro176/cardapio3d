@@ -1,0 +1,50 @@
+# ROADMAP
+
+Lista viva de melhorias. Ela cresce a cada rodada e nunca fica "concluída".
+Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (fase 2), depois crescer (fase 3).
+
+## Prioridade alta
+
+- [ ] Teste de interface no navegador (Playwright): cliente pede, garçom aprova, cozinha prepara, caixa fecha.
+- [ ] Editar prato (nome, descrição, preço, categoria, serve, diâmetro) e criar ou renomear categorias no painel do dono.
+- [ ] Fotos dos pratos: envio pelo painel do dono, guardadas em pasta local no desenvolvimento, com tamanho e tipo limitados.
+- [ ] Modelos 3D por prato: envio de GLB e USDZ no painel do dono e botão "Ver na mesa" no cardápio.
+- [ ] Prato de demonstração com um GLB de exemplo em escala real, para testar o "Ver na mesa" sem modelar nada.
+- [ ] Garçom lança pedido já aprovado pela tela de mesas (hoje ele abre o cardápio do cliente e depois aprova).
+- [ ] Aviso no caixa e no garçom para mesa aberta há muito tempo sem pedido novo.
+
+## Prioridade média
+
+- [ ] "Foto plana em escala": gerar um GLB de disco fino com a foto de cima e o diâmetro do prato, para todo prato ter "Ver na mesa".
+- [ ] Papéis da equipe (dono, garçom, cozinha, caixa) com PINs separados e telas limitadas a cada papel.
+- [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
+- [ ] Adicionais por prato (ex.: bacon extra) com preço.
+- [ ] Vendas do dia no painel do dono: total, por forma de pagamento, pratos mais pedidos, tempo médio de preparo.
+- [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
+- [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS`.
+- [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
+- [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
+- [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
+
+## Ideias
+
+- [ ] Instalar o painel da equipe na tela inicial (PWA) e notificação no celular do garçom.
+- [ ] Modo escuro para a tela da cozinha.
+- [ ] Cardápio em inglês para turistas.
+- [ ] Avaliação dos pratos depois da conta.
+- [ ] Impressão do pedido na cozinha.
+- [ ] Restaurante pausar o pedido pelo celular em horário de pico (só cardápio).
+
+## Precisa do Davi
+
+- [ ] Publicar na Vercel e criar o banco no Supabase (contas e chaves são dele). Depois: definir `DATABASE_URL`, `SESSION_SECRET` e `APP_URL`.
+- [ ] Decidir nome do produto, preços e domínio.
+- [ ] Fotos e modelos 3D de um restaurante piloto.
+
+## Travado
+
+(nada por enquanto)
+
+## Feito
+
+- 28/12/2026: base do MVP (cardápio por QR da mesa, pedido, aprovação do garçom, cozinha, avisos, pedir a conta, caixa, cardápio do dono, mesas com QR code, testes e teste de fumaça).

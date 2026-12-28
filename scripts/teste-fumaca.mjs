@@ -1,0 +1,111 @@
+// Teste de fumaça: sobe o app já compilado (npm run build antes) com um banco
+// novo numa pasta temporária e percorre o fluxo principal por HTTP.
+// Uso: npm run build && npm run fumaca
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const PORTA = process.env.PORTA_FUMACA ?? "3199";
+const BASE = `http://localhost:${PORTA}`;
+const pasta = mkdtempSync(join(tmpdir(), "cardapio-fumaca-"));
+
+// Roda o Next direto pelo node, num grupo de processos próprio, para poder
+// encerrar o servidor inteiro no fim (com "npx" o next-server ficava vivo).
+const servidor = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", PORTA], {
+  env: { ...process.env, PGLITE_DIR: join(pasta, "db"), SESSION_SECRET: "fumaca-segredo-1234567890" },
+  stdio: ["ignore", "pipe", "pipe"],
+  detached: true,
+});
+let log = "";
+servidor.stdout.on("data", (d) => (log += d));
+servidor.stderr.on("data", (d) => (log += d));
+
+let falhas = 0;
+let cookie = "";
+
+function conferir(nome, ok, detalhe = "") {
+  console.log(`${ok ? "ok   " : "FALHA"} ${nome}${ok ? "" : ` ${detalhe}`}`);
+  if (!ok) falhas++;
+}
+
+async function req(metodo, caminho, corpo) {
+  const res = await fetch(BASE + caminho, {
+    method: metodo,
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    redirect: "manual",
+  });
+  const sc = res.headers.get("set-cookie");
+  if (sc) cookie = sc.split(";")[0];
+  const texto = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(texto);
+  } catch {}
+  return { status: res.status, texto, json };
+}
+
+async function esperarServidor() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(BASE + "/");
+      if (r.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("O servidor não subiu.\n" + log);
+}
+
+try {
+  await esperarServidor();
+
+  const cardapio = await req("GET", "/m/demo-mesa-1");
+  conferir("cardápio da mesa abre", cardapio.status === 200 && cardapio.texto.includes("Tropeiro"));
+  conferir("mesa inexistente dá 404", (await req("GET", "/m/nao-existe")).status === 404);
+
+  const pedido = await req("POST", "/api/mesa/demo-mesa-1/pedidos", { nomeCliente: "Ana", itens: [{ pratoId: 4, quantidade: 2 }] });
+  conferir("pedido criado aguardando o garçom", pedido.status === 201 && pedido.json?.status === "aguardando_aprovacao", pedido.texto);
+  conferir("pedido vazio recusado", (await req("POST", "/api/mesa/demo-mesa-1/pedidos", { itens: [] })).status === 400);
+
+  conferir("painel exige login", (await req("GET", "/api/equipe/bar-demo/painel?visao=garcom")).status === 401);
+  conferir("PIN errado recusado", (await req("POST", "/api/equipe/bar-demo/login", { pin: "0000" })).status === 401);
+  conferir("PIN certo entra", (await req("POST", "/api/equipe/bar-demo/login", { pin: "1234" })).status === 200);
+
+  const garcom = await req("GET", "/api/equipe/bar-demo/painel?visao=garcom");
+  conferir("garçom vê a aprovação", garcom.json?.aprovacoes?.length === 1, garcom.texto);
+  const sessaoId = pedido.json?.sessaoId;
+  conferir("garçom aprova a mesa", (await req("POST", "/api/equipe/bar-demo/acao", { acao: "aprovar_mesa", sessaoId })).status === 200);
+
+  const cozinha = await req("GET", "/api/equipe/bar-demo/painel?visao=cozinha");
+  conferir("cozinha recebe o pedido", cozinha.json?.pedidos?.[0]?.status === "recebido", cozinha.texto);
+
+  conferir("cliente pede a conta", (await req("POST", "/api/mesa/demo-mesa-1/chamar", { tipo: "conta" })).status === 200);
+  const caixa = await req("GET", "/api/equipe/bar-demo/painel?visao=caixa");
+  conferir("caixa vê a conta com serviço", caixa.json?.sessoes?.[0]?.conta?.total_centavos === 10780, caixa.texto);
+  const fechar = await req("POST", "/api/equipe/bar-demo/acao", { acao: "fechar_conta", sessaoId, formaPagamento: "cartao" });
+  conferir("caixa fecha a mesa", fechar.status === 200, fechar.texto);
+
+  for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
+    conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
+  }
+  const mesas = await req("GET", "/equipe/bar-demo/mesas");
+  conferir("QR codes das 6 mesas", (mesas.texto.match(/<svg/g) ?? []).length === 6);
+  conferir("acompanhamento abre", (await req("GET", "/m/demo-mesa-1/pedido")).status === 200);
+} catch (e) {
+  console.error(e);
+  falhas++;
+} finally {
+  try {
+    process.kill(-servidor.pid, "SIGTERM");
+  } catch {
+    servidor.kill("SIGTERM");
+  }
+  rmSync(pasta, { recursive: true, force: true });
+}
+
+if (falhas > 0) {
+  console.error(`\n${falhas} verificação(ões) falharam.\n--- log do servidor ---\n${log}`);
+  process.exit(1);
+}
+console.log("\nTudo certo.");

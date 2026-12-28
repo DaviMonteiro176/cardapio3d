@@ -1,0 +1,220 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { criarBancoEmMemoria, type Db } from "@/lib/db";
+import { semearDemo, SLUG_DEMO } from "@/lib/seed";
+import { buscarCardapio, buscarMesa } from "@/lib/cardapio";
+import { chamar, criarPedido, situacaoDaMesa, validarPedido } from "@/lib/pedidos";
+import { buscarRestaurantePorSlug, executarAcao, painelCaixa, painelCozinha, painelGarcom, podeAvancar } from "@/lib/equipe";
+import { ErroDeNegocio } from "@/lib/erros";
+
+let db: Db;
+let restauranteId: number;
+let pratos: Record<string, number>;
+
+beforeEach(async () => {
+  db = await criarBancoEmMemoria();
+  await semearDemo(db);
+  restauranteId = (await buscarRestaurantePorSlug(db, SLUG_DEMO)).id;
+  const cardapio = await buscarCardapio(db, restauranteId);
+  pratos = Object.fromEntries(cardapio.flatMap((c) => c.pratos).map((p) => [p.nome, p.id]));
+});
+
+async function pedir(token: string, itens: [string, number][], nome = "Ana") {
+  return criarPedido(db, token, { nomeCliente: nome, itens: itens.map(([n, q]) => ({ pratoId: pratos[n], quantidade: q })) });
+}
+
+describe("semente de demonstração", () => {
+  it("é criada uma vez só", async () => {
+    await semearDemo(db);
+    const r = await db.query("SELECT id FROM restaurantes");
+    expect(r).toHaveLength(1);
+  });
+
+  it("tem 6 mesas e 3 categorias", async () => {
+    expect((await buscarMesa(db, "demo-mesa-6")).numero).toBe(6);
+    expect(await buscarCardapio(db, restauranteId)).toHaveLength(3);
+  });
+});
+
+describe("primeiro pedido de uma mesa vazia", () => {
+  it("espera o garçom aprovar antes de ir para a cozinha", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1]]);
+    expect(r.status).toBe("aguardando_aprovacao");
+    expect((await painelCozinha(db, restauranteId)).pedidos).toHaveLength(0);
+
+    const garcom = await painelGarcom(db, restauranteId);
+    expect(garcom.aprovacoes).toHaveLength(1);
+    expect(garcom.aprovacoes[0].mesa).toBe(1);
+
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const cozinha = await painelCozinha(db, restauranteId);
+    expect(cozinha.pedidos).toHaveLength(1);
+    expect(cozinha.pedidos[0].status).toBe("recebido");
+    expect(cozinha.pedidos[0].itens[0]).toMatchObject({ nome: "Tropeiro", quantidade: 1 });
+  });
+
+  it("os pedidos seguintes da mesa aprovada vão direto para a cozinha", async () => {
+    const r = await pedir("demo-mesa-2", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const r2 = await pedir("demo-mesa-2", [["Cerveja 600 ml", 2]], "Bia");
+    expect(r2.status).toBe("recebido");
+    expect(r2.sessaoId).toBe(r.sessaoId);
+  });
+
+  it("dois pedidos antes da aprovação ficam na mesma sessão", async () => {
+    const a = await pedir("demo-mesa-3", [["Batata frita", 1]]);
+    const b = await pedir("demo-mesa-3", [["Suco de laranja", 1]], "Caio");
+    expect(b.sessaoId).toBe(a.sessaoId);
+    expect(b.status).toBe("aguardando_aprovacao");
+  });
+
+  it("recusar a mesa recusa os pedidos e libera a mesa", async () => {
+    const r = await pedir("demo-mesa-4", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "recusar_mesa", sessaoId: r.sessaoId });
+    const situacao = await situacaoDaMesa(db, "demo-mesa-4");
+    expect(situacao.sessao).toBeNull();
+    const novo = await pedir("demo-mesa-4", [["Tropeiro", 1]]);
+    expect(novo.sessaoId).not.toBe(r.sessaoId);
+  });
+});
+
+describe("validação do pedido", () => {
+  it("recusa pedido vazio, quantidade zero e quantidade alta", () => {
+    expect(() => validarPedido({ itens: [] })).toThrow(ErroDeNegocio);
+    expect(() => validarPedido({ itens: [{ pratoId: 1, quantidade: 0 }] })).toThrow(ErroDeNegocio);
+    expect(() => validarPedido({ itens: [{ pratoId: 1, quantidade: 21 }] })).toThrow(ErroDeNegocio);
+    expect(() => validarPedido(null)).toThrow(ErroDeNegocio);
+  });
+
+  it("corta textos longos", () => {
+    const v = validarPedido({ nomeCliente: "x".repeat(100), itens: [{ pratoId: 1, quantidade: 1, observacao: "y".repeat(500) }] });
+    expect(v.nomeCliente).toHaveLength(40);
+    expect(v.itens[0].observacao).toHaveLength(200);
+  });
+
+  it("recusa prato pausado pelo dono", async () => {
+    await executarAcao(db, restauranteId, { acao: "alternar_prato", pratoId: pratos["Tropeiro"] });
+    await expect(pedir("demo-mesa-1", [["Tropeiro", 1]])).rejects.toThrow(/acabou/);
+    expect((await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).some((p) => p.nome === "Tropeiro")).toBe(false);
+  });
+
+  it("recusa prato de outro restaurante", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    const [cat] = await db.query<{ id: number }>("INSERT INTO categorias (restaurante_id, nome) VALUES ($1, 'C') RETURNING id", [outro.id]);
+    const [p] = await db.query<{ id: number }>(
+      "INSERT INTO pratos (restaurante_id, categoria_id, nome, preco_centavos) VALUES ($1, $2, 'Alheio', 100) RETURNING id",
+      [outro.id, cat.id],
+    );
+    await expect(criarPedido(db, "demo-mesa-1", { itens: [{ pratoId: p.id, quantidade: 1 }] })).rejects.toThrow(/não existe/);
+  });
+
+  it("recusa QR code de mesa inexistente", async () => {
+    await expect(pedir("mesa-que-nao-existe", [["Tropeiro", 1]])).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("cozinha e garçom", () => {
+  it("o pedido anda de recebido até entregue, sem pular para trás", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "preparando" });
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "pronto" });
+
+    expect((await painelGarcom(db, restauranteId)).prontos.map((p) => p.id)).toEqual([r.pedidoId]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "recebido" }),
+    ).rejects.toThrow(ErroDeNegocio);
+
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "entregue" });
+    expect((await painelCozinha(db, restauranteId)).pedidos).toHaveLength(0);
+    expect((await painelGarcom(db, restauranteId)).prontos).toHaveLength(0);
+  });
+
+  it("transições permitidas", () => {
+    expect(podeAvancar("recebido", "preparando")).toBe(true);
+    expect(podeAvancar("recebido", "pronto")).toBe(true);
+    expect(podeAvancar("pronto", "preparando")).toBe(false);
+    expect(podeAvancar("entregue", "pronto")).toBe(false);
+    expect(podeAvancar("aguardando_aprovacao", "recebido")).toBe(false);
+  });
+
+  it("chamar o garçom não duplica o chamado aberto", async () => {
+    await pedir("demo-mesa-5", [["Batata frita", 1]]);
+    const a = await chamar(db, "demo-mesa-5", "garcom");
+    const b = await chamar(db, "demo-mesa-5", "garcom");
+    expect(b.jaExistia).toBe(true);
+    expect(b.chamadoId).toBe(a.chamadoId);
+    await executarAcao(db, restauranteId, { acao: "atender_chamado", chamadoId: a.chamadoId });
+    expect((await painelGarcom(db, restauranteId)).chamados).toHaveLength(0);
+  });
+
+  it("não deixa chamar sem mesa aberta nem pedir conta antes da aprovação", async () => {
+    await expect(chamar(db, "demo-mesa-6", "garcom")).rejects.toMatchObject({ status: 409 });
+    await pedir("demo-mesa-6", [["Batata frita", 1]]);
+    await expect(chamar(db, "demo-mesa-6", "conta")).rejects.toMatchObject({ status: 409 });
+    await expect(chamar(db, "demo-mesa-6", "outra-coisa")).rejects.toThrow(ErroDeNegocio);
+  });
+});
+
+describe("conta e fechamento no caixa", () => {
+  it("soma os itens com 10% de serviço e fecha a mesa com a forma de pagamento", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 2], ["Cerveja 600 ml", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await pedir("demo-mesa-1", [["Tropeiro", 1]], "Bia");
+
+    const situacao = await situacaoDaMesa(db, "demo-mesa-1");
+    // 3 x 49,00 + 16,00 = 163,00; serviço 16,30; total 179,30
+    expect(situacao.conta).toMatchObject({ subtotal_centavos: 16300, taxa_servico_centavos: 1630, total_centavos: 17930 });
+    expect(situacao.conta!.itens.find((i) => i.nome === "Tropeiro")!.quantidade).toBe(3);
+
+    await chamar(db, "demo-mesa-1", "conta");
+    const caixa = await painelCaixa(db, restauranteId);
+    expect(caixa.sessoes[0]).toMatchObject({ mesa: 1, pediu_conta: true });
+
+    await expect(executarAcao(db, restauranteId, { acao: "fechar_conta", sessaoId: r.sessaoId })).rejects.toThrow(/forma/);
+    const fechado = await executarAcao(db, restauranteId, { acao: "fechar_conta", sessaoId: r.sessaoId, formaPagamento: "pix" });
+    expect(fechado).toMatchObject({ total_centavos: 17930 });
+    expect((await situacaoDaMesa(db, "demo-mesa-1")).sessao).toBeNull();
+    expect((await painelGarcom(db, restauranteId)).chamados).toHaveLength(0);
+  });
+
+  it("pedidos recusados não entram na conta", async () => {
+    const r = await pedir("demo-mesa-2", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const r2 = await pedir("demo-mesa-2", [["Filé à parmegiana", 1]]);
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r2.pedidoId, status: "recusado" });
+    const situacao = await situacaoDaMesa(db, "demo-mesa-2");
+    expect(situacao.conta!.subtotal_centavos).toBe(3200);
+  });
+});
+
+describe("isolamento entre restaurantes", () => {
+  it("um restaurante não aprova, avança nem fecha mesa de outro", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1]]);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(executarAcao(db, outro.id, { acao: "aprovar_mesa", sessaoId: r.sessaoId })).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, outro.id, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "pronto" }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(executarAcao(db, outro.id, { acao: "alternar_prato", pratoId: pratos["Tropeiro"] })).rejects.toMatchObject({ status: 404 });
+    expect((await painelGarcom(db, outro.id)).aprovacoes).toHaveLength(0);
+  });
+});
+
+describe("dono", () => {
+  it("cria prato e mesa nova com código aleatório", async () => {
+    const [cat] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE restaurante_id = $1 LIMIT 1", [restauranteId]);
+    const p = await executarAcao(db, restauranteId, { acao: "criar_prato", categoriaId: cat.id, nome: "Torresmo", precoCentavos: 2500, serve: 2, diametroCm: 20 });
+    expect(p).toMatchObject({ ok: true });
+    const m = await executarAcao(db, restauranteId, { acao: "criar_mesa", numero: 7 });
+    expect((m as { token: string }).token).toMatch(/^[A-Za-z0-9_-]{12}$/);
+    await expect(executarAcao(db, restauranteId, { acao: "criar_mesa", numero: 7 })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("recusa ação desconhecida", async () => {
+    await expect(executarAcao(db, restauranteId, { acao: "apagar_tudo" })).rejects.toThrow(/desconhecida/);
+  });
+});
