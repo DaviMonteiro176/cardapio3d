@@ -132,6 +132,42 @@ describe("cozinha e garçom", () => {
     expect((await painelGarcom(db, restauranteId)).prontos).toHaveLength(0);
   });
 
+  it("garçom lança pedido numa mesa vazia e vai direto para a cozinha", async () => {
+    const r = (await executarAcao(db, restauranteId, {
+      acao: "lancar_pedido",
+      mesa: 6,
+      nomeCliente: "Seu José",
+      itens: [{ pratoId: pratos["Tropeiro"], quantidade: 1 }],
+    })) as { status: string; sessaoId: number };
+    expect(r.status).toBe("recebido");
+    expect((await painelGarcom(db, restauranteId)).aprovacoes).toHaveLength(0);
+    expect((await painelCozinha(db, restauranteId)).pedidos.map((p) => p.mesa)).toEqual([6]);
+    // O cliente pode pedir em seguida pelo celular, sem nova aprovação.
+    expect((await pedir("demo-mesa-6", [["Suco de laranja", 1]])).status).toBe("recebido");
+  });
+
+  it("pedido do garçom numa mesa que esperava aprovação aprova a mesa", async () => {
+    const r = await pedir("demo-mesa-5", [["Batata frita", 1]]);
+    expect(r.status).toBe("aguardando_aprovacao");
+    await executarAcao(db, restauranteId, {
+      acao: "lancar_pedido",
+      mesa: 5,
+      itens: [{ pratoId: pratos["Cerveja 600 ml"], quantidade: 2 }],
+    });
+    const cozinha = await painelCozinha(db, restauranteId);
+    expect(cozinha.pedidos.filter((p) => p.mesa === 5)).toHaveLength(2);
+    expect(cozinha.pedidos.every((p) => p.status === "recebido")).toBe(true);
+  });
+
+  it("garçom não lança pedido em mesa de outro restaurante nem em mesa inexistente", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    const corpo = { acao: "lancar_pedido", mesa: 1, itens: [{ pratoId: pratos["Tropeiro"], quantidade: 1 }] };
+    await expect(executarAcao(db, outro.id, corpo)).rejects.toMatchObject({ status: 404 });
+    await expect(executarAcao(db, restauranteId, { ...corpo, mesa: 99 })).rejects.toMatchObject({ status: 404 });
+  });
+
   it("transições permitidas", () => {
     expect(podeAvancar("recebido", "preparando")).toBe(true);
     expect(podeAvancar("recebido", "pronto")).toBe(true);

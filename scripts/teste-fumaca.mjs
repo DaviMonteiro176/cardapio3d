@@ -123,6 +123,11 @@ try {
   const modeloServido = await fetch(BASE + (modelo.url ?? "/api/arquivos/x"));
   conferir("modelo é servido como GLB", modeloServido.headers.get("content-type") === "model/gltf-binary");
 
+  const telaGarcom = await req("GET", "/equipe/bar-demo/mesa/3");
+  conferir("garçom abre a tela de lançar pedido", telaGarcom.status === 200 && telaGarcom.texto.includes("direto para a cozinha"));
+  const lancado = await req("POST", "/api/equipe/bar-demo/acao", { acao: "lancar_pedido", mesa: 3, itens: [{ pratoId: 6, quantidade: 1 }] });
+  conferir("pedido do garçom vai direto para a cozinha", lancado.json?.status === "recebido", lancado.texto);
+
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
   }

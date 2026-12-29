@@ -56,7 +56,7 @@ export function validarPedido(entrada: unknown): PedidoEntrada {
  *   de o pedido ir para a cozinha (evita trote de quem fotografou o QR).
  * - Mesa já aprovada: o pedido vai direto para a cozinha como "recebido".
  */
-export async function criarPedido(db: Db, token: string, entradaBruta: unknown) {
+export async function criarPedido(db: Db, token: string, entradaBruta: unknown, opcoes: { peloGarcom?: boolean } = {}) {
   const entrada = validarPedido(entradaBruta);
   const mesa = await buscarMesa(db, token);
 
@@ -78,11 +78,21 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown) 
 
     let sessao = await sessaoAtiva(tx, mesa.id);
     if (!sessao) {
+      // O garçom está na mesa: o pedido dele já abre a mesa aprovada.
+      const statusInicial = opcoes.peloGarcom ? "aberta" : "aguardando_aprovacao";
       const [nova] = await tx.query<SessaoAtiva>(
-        "INSERT INTO sessoes_mesa (mesa_id, status) VALUES ($1, 'aguardando_aprovacao') RETURNING id, status",
-        [mesa.id],
+        "INSERT INTO sessoes_mesa (mesa_id, status) VALUES ($1, $2) RETURNING id, status",
+        [mesa.id, statusInicial],
       );
       sessao = nova;
+    } else if (opcoes.peloGarcom && sessao.status === "aguardando_aprovacao") {
+      // Pedido do garçom numa mesa que esperava aprovação vale como aprovação.
+      await tx.query("UPDATE sessoes_mesa SET status = 'aberta' WHERE id = $1", [sessao.id]);
+      await tx.query(
+        "UPDATE pedidos SET status = 'recebido', atualizado_em = now() WHERE sessao_id = $1 AND status = 'aguardando_aprovacao'",
+        [sessao.id],
+      );
+      sessao = { ...sessao, status: "aberta" };
     }
     const status: StatusPedido = sessao.status === "aberta" ? "recebido" : "aguardando_aprovacao";
 

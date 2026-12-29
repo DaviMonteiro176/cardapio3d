@@ -121,13 +121,13 @@ export default function PainelGarcom({ slug }: { slug: string }) {
         <h2>Mesas</h2>
         <div className="mesas">
           {dados.mesas.map((m) => (
-            <Link key={m.id} href={`/m/${m.token}`} className={classeMesa(m)} style={{ textDecoration: "none", color: "inherit" }}>
+            <Link key={m.id} href={`/equipe/${slug}/mesa/${m.numero}`} className={classeMesa(m)} style={{ textDecoration: "none", color: "inherit" }}>
               <strong style={{ fontSize: "1.3rem" }}>{m.numero}</strong>
               <div className="pequeno">{textoMesa(m)}</div>
             </Link>
           ))}
         </div>
-        <p className="suave pequeno">Toque numa mesa para lançar o pedido de quem não quer usar o celular.</p>
+        <p className="suave pequeno">Toque numa mesa para lançar o pedido de quem não quer usar o celular. Ele vai direto para a cozinha.</p>
       </section>
     </div>
   );

@@ -12,7 +12,14 @@ const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
 
 type ItemCarrinho = { prato: Prato; quantidade: number; observacao: string };
 
-type Props = { token: string; restaurante: string; mesa: number; categorias: Categoria[] };
+type Props = {
+  token: string;
+  restaurante: string;
+  mesa: number;
+  categorias: Categoria[];
+  /** Quando o garçom lança o pedido pela tela dele: vai direto para a cozinha. */
+  modoGarcom?: { slug: string };
+};
 
 export function iniciais(nome: string): string {
   return nome
@@ -43,7 +50,7 @@ function Tamanho({ prato }: { prato: Prato }) {
   return <span className="suave pequeno">{partes.join(" · ")}</span>;
 }
 
-export default function CardapioCliente({ token, restaurante, mesa, categorias }: Props) {
+export default function CardapioCliente({ token, restaurante, mesa, categorias, modoGarcom }: Props) {
   const router = useRouter();
   const [carrinho, setCarrinho] = useState<Map<number, ItemCarrinho>>(new Map());
   const [aberto, setAberto] = useState<Prato | null>(null);
@@ -53,7 +60,18 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias }
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    setNome(localStorage.getItem("cardapio_nome") ?? "");
+    if (!modoGarcom) setNome(localStorage.getItem("cardapio_nome") ?? "");
+  }, [modoGarcom]);
+
+  // Esc fecha a folha aberta (detalhe do prato ou carrinho).
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAberto(null);
+      setVerCarrinho(false);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
   }, []);
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
@@ -84,11 +102,18 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias }
     setEnviando(true);
     setErro(null);
     try {
-      localStorage.setItem("cardapio_nome", nome.trim());
-      await enviar(`/api/mesa/${token}/pedidos`, {
+      const corpo = {
         nomeCliente: nome,
         itens: itens.map((i) => ({ pratoId: i.prato.id, quantidade: i.quantidade, observacao: i.observacao })),
-      });
+      };
+      if (modoGarcom) {
+        await enviar(`/api/equipe/${modoGarcom.slug}/acao`, { acao: "lancar_pedido", mesa, ...corpo });
+        setCarrinho(new Map());
+        router.push(`/equipe/${modoGarcom.slug}/garcom`);
+        return;
+      }
+      localStorage.setItem("cardapio_nome", nome.trim());
+      await enviar(`/api/mesa/${token}/pedidos`, corpo);
       setCarrinho(new Map());
       router.push(`/m/${token}/pedido`);
     } catch (e) {
@@ -104,9 +129,13 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias }
         <h1>{restaurante}</h1>
         <span className="selo destaque">Mesa {mesa}</span>
       </div>
-      <p className="pequeno">
-        <Link href={`/m/${token}/pedido`}>Acompanhar pedidos e conta da mesa</Link>
-      </p>
+      {modoGarcom ? (
+        <p className="aviso pequeno">Pedido lançado pelo garçom: vai direto para a cozinha, sem aprovação.</p>
+      ) : (
+        <p className="pequeno">
+          <Link href={`/m/${token}/pedido`}>Acompanhar pedidos e conta da mesa</Link>
+        </p>
+      )}
 
       <nav className="abas" aria-label="Categorias">
         {categorias.map((c) => (
@@ -233,11 +262,11 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias }
               <span>{formatarReais(total)}</span>
             </p>
             <label className="pequeno suave" htmlFor="nome">
-              Seu nome (para o garçom saber de quem é)
+              {modoGarcom ? "Nome do cliente (opcional)" : "Seu nome (para o garçom saber de quem é)"}
             </label>
             <input id="nome" value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ana" />
             {erro && <p className="erro">{erro}</p>}
-            <p className="suave pequeno">O pagamento é feito no caixa ou com o garçom, como de costume.</p>
+            {!modoGarcom && <p className="suave pequeno">O pagamento é feito no caixa ou com o garçom, como de costume.</p>}
             <button
               className="primario"
               style={{ width: "100%" }}

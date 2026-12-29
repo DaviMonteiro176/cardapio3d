@@ -5,10 +5,11 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Garçom lança pedido já aprovado pela tela de mesas (hoje ele abre o cardápio do cliente e depois aprova).
 - [ ] Aviso no caixa e no garçom para mesa aberta há muito tempo sem pedido novo.
 - [ ] Limitar pedidos por mesa (por exemplo, no máximo 1 a cada 10 segundos) para evitar clique duplo e abuso.
 - [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
+- [ ] Na tela do garçom, abrir a mesa e ver o que ela já pediu e o total antes de lançar mais.
+- [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
 - [ ] Reordenar categorias e pratos no painel do dono (subir e descer).
 - [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
@@ -50,6 +51,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 29/12/2026: garçom lança pedido pela tela de mesas, direto para a cozinha (e aprova a mesa se ela estava esperando). Tecla Esc fecha o detalhe do prato e o carrinho.
 - 29/12/2026: modelos 3D por prato (GLB e USDZ no painel do dono), prato 3D de exemplo gerado em código no tamanho real, dois pratos da demonstração com "Ver na mesa". Fechamento da conta trava a mesa e confere o total que o caixa viu.
 - 29/12/2026: fotos dos pratos (envio, troca e remoção no painel do dono; tipo conferido pelos bytes; até 3 MB; foto antiga apagada).
 - 29/12/2026: editar prato (nome, descrição, preço, categoria, serve, diâmetro), criar e renomear categorias. Demonstração com PIN 1234 deixa de ser criada em produção.

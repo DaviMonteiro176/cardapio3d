@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
-import { anexarItens, calcularConta, type StatusPedido } from "./pedidos";
+import { anexarItens, calcularConta, criarPedido, type StatusPedido } from "./pedidos";
 import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
@@ -326,6 +326,16 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       await apagarArquivo(antes.modelo_glb_url);
       await apagarArquivo(antes.modelo_usdz_url);
       return { ok: true };
+    }
+    case "lancar_pedido": {
+      // O garçom lança o pedido de quem não quer usar o celular. Vai direto para a cozinha.
+      const numero = inteiroPositivo(a.mesa, "Mesa");
+      const [mesa] = await db.query<{ token: string }>(
+        "SELECT token FROM mesas WHERE restaurante_id = $1 AND numero = $2",
+        [restauranteId, numero],
+      );
+      if (!mesa) throw naoEncontrado("Mesa");
+      return criarPedido(db, mesa.token, a, { peloGarcom: true });
     }
     case "criar_mesa": {
       const numero = inteiroPositivo(a.numero, "Número da mesa");

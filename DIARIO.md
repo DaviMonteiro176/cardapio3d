@@ -2,6 +2,26 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 29/12/2026, 21h40 (rodada 4): garçom lança pedido
+
+**O que foi feito**
+- Na tela do garçom, tocar numa mesa abre o cardápio no modo garçom. O pedido lançado ali vai direto para a cozinha.
+  Se a mesa estava vazia, ela abre já aprovada; se esperava aprovação, o pedido do garçom aprova a mesa e libera os
+  pedidos que estavam esperando. Nome do cliente é opcional nesse modo.
+- Ação `lancar_pedido` reaproveita `criarPedido` com a opção `peloGarcom`, e a mesa é buscada pelo restaurante
+  logado, então um restaurante não lança pedido na mesa de outro.
+
+**Revisão de código (área: telas do cliente)**
+- O detalhe do prato e o carrinho não fechavam com a tecla Esc. Agora fecham. Ficou para o ROADMAP prender o foco
+  dentro da folha aberta, para leitores de tela.
+
+**Testes**
+- 51 testes passando (3 novos: mesa vazia, mesa esperando aprovação, mesa de outro restaurante ou inexistente).
+- Teste de fumaça com 2 verificações novas (tela de lançar pedido e pedido indo direto para a cozinha).
+
+**Próximo passo**
+- Aviso para mesa aberta há muito tempo, ou reordenar categorias e pratos.
+
 ## 29/12/2026, 15h40 (rodada 3): modelos 3D por prato
 
 **O que foi feito**
