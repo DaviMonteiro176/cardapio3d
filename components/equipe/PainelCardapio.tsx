@@ -6,6 +6,7 @@ import { formatarReais, lerPreco } from "@/lib/dinheiro";
 import { useConsultaPeriodica } from "../cliente-api";
 import { usarAcao } from "./usarAcao";
 import EnviarFoto from "./EnviarFoto";
+import EnviarModelo from "./EnviarModelo";
 
 type CamposPrato = { categoriaId: string; nome: string; descricao: string; preco: string; serve: string; diametroCm: string };
 
@@ -181,6 +182,16 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                           if (confirm(`Remover a foto de ${p.nome}?`)) agir({ acao: "remover_foto", pratoId: p.id });
                         }}
                       />
+                      <EnviarModelo
+                        slug={slug}
+                        pratoId={p.id}
+                        glb={p.modelo_glb_url}
+                        usdz={p.modelo_usdz_url}
+                        aoMudar={atualizar}
+                        aoRemover={() => {
+                          if (confirm(`Tirar o modelo 3D de ${p.nome}?`)) agir({ acao: "remover_modelo", pratoId: p.id });
+                        }}
+                      />
                       <button disabled={ocupado} onClick={() => setEditando(p.id)}>
                         Editar
                       </button>
@@ -218,7 +229,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
           <input aria-label="Nome da categoria nova" required maxLength={40} placeholder="Ex.: Sobremesas" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
           <button className="primario" disabled={ocupado}>Criar</button>
         </form>
-        <p className="suave pequeno">Fotos em JPG, PNG ou WebP, até 3 MB. Uma foto de cima, com boa luz, mostra melhor o tamanho do prato. Os modelos 3D chegam numa próxima etapa.</p>
+        <p className="suave pequeno">Fotos em JPG, PNG ou WebP, até 3 MB. Uma foto de cima, com boa luz, mostra melhor o tamanho do prato. O modelo 3D vai em GLB, em metros e no tamanho real do prato, até 15 MB; o USDZ é opcional e deixa o iPhone mais fiel.</p>
       </section>
     </div>
   );

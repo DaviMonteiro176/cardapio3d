@@ -72,7 +72,7 @@ export default function PainelCaixa({ slug }: { slug: string }) {
               disabled={ocupado || !forma[s.id]}
               onClick={() => {
                 if (confirm(`Fechar a mesa ${s.mesa} com ${formatarReais(s.conta.total_centavos)}?`)) {
-                  agir({ acao: "fechar_conta", sessaoId: s.id, formaPagamento: forma[s.id] });
+                  agir({ acao: "fechar_conta", sessaoId: s.id, formaPagamento: forma[s.id], totalEsperadoCentavos: s.conta.total_centavos });
                 }
               }}
             >

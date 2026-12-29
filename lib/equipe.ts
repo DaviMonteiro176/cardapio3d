@@ -8,7 +8,7 @@ import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, type StatusPedido } from "./pedidos";
-import { apagarArquivo, guardarImagem } from "./arquivos";
+import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
   recebido: ["preparando", "pronto", "recusado"],
@@ -216,16 +216,27 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       const forma = String(a.formaPagamento ?? "");
       if (!["pix", "cartao", "dinheiro", "outro"].includes(forma)) throw new ErroDeNegocio("Escolha a forma de pagamento.");
       const s = await sessaoDoRestaurante(db, restauranteId, a.sessaoId);
-      if (s.status !== "aberta") throw new ErroDeNegocio("Esta mesa não está aberta.", 409);
-      const conta = await calcularConta(db, s.id, s.taxa_servico);
-      await db.transaction(async (tx) => {
+      const esperado = a.totalEsperadoCentavos === undefined ? null : Number(a.totalEsperadoCentavos);
+      return db.transaction(async (tx) => {
+        // Trava a mesa (o mesmo bloqueio do pedido novo) para nenhum pedido entrar entre a soma e o fechamento.
+        await tx.query(
+          "SELECT m.id FROM mesas m JOIN sessoes_mesa s ON s.mesa_id = m.id WHERE s.id = $1 FOR UPDATE OF m",
+          [s.id],
+        );
+        const [atual] = await tx.query<{ status: string }>("SELECT status FROM sessoes_mesa WHERE id = $1", [s.id]);
+        if (atual.status !== "aberta") throw new ErroDeNegocio("Esta mesa não está aberta.", 409);
+        const conta = await calcularConta(tx, s.id, s.taxa_servico);
+        // O caixa confirma o valor que viu na tela; se a mesa pediu algo nesse meio-tempo, ele confere de novo.
+        if (esperado !== null && esperado !== conta.total_centavos) {
+          throw new ErroDeNegocio("A conta mudou desde que você abriu a tela. Confira o novo total.", 409);
+        }
         await tx.query(
           "UPDATE sessoes_mesa SET status = 'fechada', fechada_em = now(), forma_pagamento = $1, total_pago_centavos = $2 WHERE id = $3",
           [forma, conta.total_centavos, s.id],
         );
         await tx.query("UPDATE chamados SET status = 'atendido' WHERE sessao_id = $1", [s.id]);
+        return { ok: true, total_centavos: conta.total_centavos };
       });
-      return { ok: true, total_centavos: conta.total_centavos };
     }
     case "alternar_prato": {
       const pratoId = inteiroPositivo(a.pratoId, "Prato");
@@ -301,6 +312,21 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       await apagarArquivo(antes.foto_url);
       return { ok: true };
     }
+    case "remover_modelo": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const [antes] = await db.query<{ modelo_glb_url: string | null; modelo_usdz_url: string | null }>(
+        "SELECT modelo_glb_url, modelo_usdz_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      if (!antes) throw naoEncontrado("Prato");
+      await db.query(
+        "UPDATE pratos SET modelo_glb_url = NULL, modelo_usdz_url = NULL WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      await apagarArquivo(antes.modelo_glb_url);
+      await apagarArquivo(antes.modelo_usdz_url);
+      return { ok: true };
+    }
     case "criar_mesa": {
       const numero = inteiroPositivo(a.numero, "Número da mesa");
       const [existe] = await db.query("SELECT id FROM mesas WHERE restaurante_id = $1 AND numero = $2", [restauranteId, numero]);
@@ -338,4 +364,24 @@ export async function trocarFotoPrato(db: Db, restauranteId: number, pratoIdBrut
   await db.query("UPDATE pratos SET foto_url = $1 WHERE id = $2 AND restaurante_id = $3", [url, pratoId, restauranteId]);
   await apagarArquivo(antes.foto_url);
   return { ok: true, foto_url: url };
+}
+
+/**
+ * Troca o modelo 3D (GLB para Android e navegador, USDZ para iPhone) de um prato.
+ * O GLB é o principal: sem ele, o botão "Ver na mesa" não aparece.
+ */
+export async function trocarModeloPrato(db: Db, restauranteId: number, pratoIdBruto: unknown, tipoBruto: unknown, bytes: Uint8Array) {
+  const pratoId = inteiroPositivo(pratoIdBruto, "Prato");
+  if (tipoBruto !== "glb" && tipoBruto !== "usdz") throw new ErroDeNegocio("Tipo de modelo inválido. Use GLB ou USDZ.");
+  const tipo: TipoModelo = tipoBruto;
+  const coluna = tipo === "glb" ? "modelo_glb_url" : "modelo_usdz_url";
+  const [antes] = await db.query<{ url: string | null }>(
+    `SELECT ${coluna} AS url FROM pratos WHERE id = $1 AND restaurante_id = $2`,
+    [pratoId, restauranteId],
+  );
+  if (!antes) throw naoEncontrado("Prato");
+  const url = await guardarModelo(bytes, tipo);
+  await db.query(`UPDATE pratos SET ${coluna} = $1 WHERE id = $2 AND restaurante_id = $3`, [url, pratoId, restauranteId]);
+  await apagarArquivo(antes.url);
+  return { ok: true, url };
 }

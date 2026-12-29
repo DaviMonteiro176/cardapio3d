@@ -12,16 +12,34 @@ import { join } from "node:path";
 import { ErroDeNegocio } from "./erros";
 
 export const TAMANHO_MAXIMO_FOTO = 3 * 1024 * 1024; // 3 MB
+export const TAMANHO_MAXIMO_MODELO = 15 * 1024 * 1024; // 15 MB
 const PREFIXO_URL = "/api/arquivos/";
-const NOME_VALIDO = /^[a-f0-9]{24}\.(jpg|png|webp)$/;
+const NOME_VALIDO = /^[a-f0-9]{24}\.(jpg|png|webp|glb|usdz)$/;
 
 export type TipoImagem = { ext: "jpg" | "png" | "webp"; mime: string };
+export type TipoModelo = "glb" | "usdz";
+type Extensao = TipoImagem["ext"] | TipoModelo;
 
-export const TIPOS: Record<TipoImagem["ext"], string> = {
+export const TIPOS: Record<Extensao, string> = {
   jpg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  glb: "model/gltf-binary",
+  usdz: "model/vnd.usdz+zip",
 };
+
+/**
+ * Confere se os bytes são do tipo de modelo 3D esperado:
+ * GLB começa com "glTF" e versão 2; USDZ é um arquivo ZIP.
+ */
+export function conferirModelo(b: Uint8Array, tipo: TipoModelo): boolean {
+  if (tipo === "glb") {
+    if (b.length < 20) return false;
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    return dv.getUint32(0, true) === 0x46546c67 && dv.getUint32(4, true) === 2;
+  }
+  return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+}
 
 /** Descobre o tipo pelos primeiros bytes do arquivo, não pelo nome nem pelo que o navegador diz. */
 export function detectarImagem(b: Uint8Array): TipoImagem | null {
@@ -55,6 +73,19 @@ export async function guardarImagem(bytes: Uint8Array): Promise<string> {
   return PREFIXO_URL + nome;
 }
 
+/** Valida e guarda um modelo 3D. Devolve a URL pública dele. */
+export async function guardarModelo(bytes: Uint8Array, tipo: TipoModelo): Promise<string> {
+  if (bytes.length === 0) throw new ErroDeNegocio("O arquivo está vazio.");
+  if (bytes.length > TAMANHO_MAXIMO_MODELO) throw new ErroDeNegocio("O modelo passa de 15 MB. Reduza a textura ou os polígonos.", 413);
+  if (!conferirModelo(bytes, tipo)) {
+    throw new ErroDeNegocio(tipo === "glb" ? "Esse arquivo não é um GLB válido." : "Esse arquivo não é um USDZ válido.", 415);
+  }
+  const nome = `${randomBytes(12).toString("hex")}.${tipo}`;
+  await mkdir(pastaUploads(), { recursive: true });
+  await writeFile(join(pastaUploads(), nome), bytes);
+  return PREFIXO_URL + nome;
+}
+
 /** Nome do arquivo local a partir da URL, ou null se a URL não for de um arquivo nosso. */
 export function nomeLocal(url: string | null | undefined): string | null {
   if (!url || !url.startsWith(PREFIXO_URL)) return null;
@@ -72,7 +103,7 @@ export async function apagarArquivo(url: string | null | undefined): Promise<voi
 /** Lê um arquivo para servir. Só aceita nomes no formato que nós mesmos geramos. */
 export async function lerArquivo(nome: string): Promise<{ bytes: Buffer; mime: string } | null> {
   if (!NOME_VALIDO.test(nome)) return null;
-  const ext = nome.split(".").pop() as TipoImagem["ext"];
+  const ext = nome.split(".").pop() as Extensao;
   try {
     const bytes = await readFile(join(pastaUploads(), nome));
     return { bytes, mime: TIPOS[ext] };

@@ -2,6 +2,34 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 29/12/2026, 15h40 (rodada 3): modelos 3D por prato
+
+**O que foi feito**
+- O dono envia o modelo 3D de cada prato no painel: GLB (Android e navegador) e, opcional, USDZ (iPhone). Sem USDZ,
+  o model-viewer gera um no iPhone na hora. Tipos conferidos pelos bytes (GLB começa com "glTF" versão 2; USDZ é ZIP).
+  Limite de 15 MB. Trocar ou tirar o 3D apaga os arquivos antigos.
+- `lib/glb.ts`: gerador de GLB sem dependências. Faz um prato raso com a porção por cima, no diâmetro real, em metros.
+  A rota `/api/modelos/exemplo/[diametro].glb` entrega esse prato.
+- A demonstração agora tem dois pratos com "Ver na mesa": Batata frita (24 cm) e Filé à parmegiana (32 cm).
+  Bancos locais criados antes desta rodada não recebem isso; apague `./.data` para recriar a demonstração.
+
+**Revisão de código (área: equipe)**
+- Achei uma corrida no fechamento da conta: se a mesa pedisse algo entre a soma e o fechamento, a conta fechava com
+  um total diferente do que o caixa viu. Agora o fechamento trava a mesa (o mesmo bloqueio do pedido novo) e a tela
+  do caixa envia o total que mostrou; se mudou, o sistema avisa para conferir de novo.
+
+**Testes**
+- 48 testes passando (8 novos: estrutura do GLB gerado conferida byte a byte, escala em metros, envio, troca e remoção
+  de GLB e USDZ, isolamento entre restaurantes, fechamento com total diferente).
+- Teste de fumaça com 6 verificações novas (GLB de exemplo, diâmetro inválido, "Ver na mesa" no cardápio, envio e
+  entrega do modelo), tudo passando.
+
+**Ainda não verificado**
+- O "Ver na mesa" num celular de verdade. Foi para "Precisa do Davi".
+
+**Próximo passo**
+- Garçom lança pedido já aprovado pela tela de mesas.
+
 ## 29/12/2026, 6h40 (rodada 2): fotos dos pratos
 
 **O que foi feito**

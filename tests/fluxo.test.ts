@@ -180,6 +180,19 @@ describe("conta e fechamento no caixa", () => {
     expect((await painelGarcom(db, restauranteId)).chamados).toHaveLength(0);
   });
 
+  it("não fecha a conta se a mesa pediu algo depois que o caixa viu o total", async () => {
+    const r = await pedir("demo-mesa-3", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const visto = (await painelCaixa(db, restauranteId)).sessoes[0].conta.total_centavos;
+    await pedir("demo-mesa-3", [["Cerveja 600 ml", 1]]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "fechar_conta", sessaoId: r.sessaoId, formaPagamento: "pix", totalEsperadoCentavos: visto }),
+    ).rejects.toMatchObject({ status: 409 });
+    const novo = (await painelCaixa(db, restauranteId)).sessoes[0].conta.total_centavos;
+    const ok = await executarAcao(db, restauranteId, { acao: "fechar_conta", sessaoId: r.sessaoId, formaPagamento: "pix", totalEsperadoCentavos: novo });
+    expect(ok).toMatchObject({ total_centavos: novo });
+  });
+
   it("pedidos recusados não entram na conta", async () => {
     const r = await pedir("demo-mesa-2", [["Batata frita", 1]]);
     await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });

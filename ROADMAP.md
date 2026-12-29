@@ -5,17 +5,16 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Modelos 3D por prato: envio de GLB e USDZ no painel do dono e botão "Ver na mesa" no cardápio.
-- [ ] Prato de demonstração com um GLB de exemplo em escala real, para testar o "Ver na mesa" sem modelar nada.
 - [ ] Garçom lança pedido já aprovado pela tela de mesas (hoje ele abre o cardápio do cliente e depois aprova).
 - [ ] Aviso no caixa e no garçom para mesa aberta há muito tempo sem pedido novo.
 - [ ] Limitar pedidos por mesa (por exemplo, no máximo 1 a cada 10 segundos) para evitar clique duplo e abuso.
+- [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
 - [ ] Reordenar categorias e pratos no painel do dono (subir e descer).
 - [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
 ## Prioridade média
 
-- [ ] "Foto plana em escala": gerar um GLB de disco fino com a foto de cima e o diâmetro do prato, para todo prato ter "Ver na mesa".
+- [ ] "Foto plana em escala": gerar um GLB de disco fino com a foto de cima e o diâmetro do prato, para todo prato ter "Ver na mesa". O gerador `lib/glb.ts` já faz o disco; falta a textura (imagem embutida no GLB e coordenadas UV).
 - [ ] Papéis da equipe (dono, garçom, cozinha, caixa) com PINs separados e telas limitadas a cada papel.
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
 - [ ] Adicionais por prato (ex.: bacon extra) com preço.
@@ -38,6 +37,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Precisa do Davi
 
+- [ ] Testar o "Ver na mesa" num iPhone e num Android de verdade, com o prato de exemplo da demonstração (Batata frita ou Filé à parmegiana). Só dá para conferir em aparelho.
 - [ ] Guardar as fotos no Supabase Storage em produção. Hoje ficam numa pasta do servidor, que a Vercel apaga a cada publicação. Depende de criar o Supabase.
 - [ ] Autorizar instalar o Playwright e o navegador dele, para o teste de interface no navegador (cliente pede, garçom aprova, cozinha prepara, caixa fecha). Nas rodadas automáticas não instalo pacote novo sem o sim dele.
 - [ ] Publicar na Vercel e criar o banco no Supabase (contas e chaves são dele). Depois: definir `DATABASE_URL`, `SESSION_SECRET` e `APP_URL`.
@@ -50,6 +50,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 29/12/2026: modelos 3D por prato (GLB e USDZ no painel do dono), prato 3D de exemplo gerado em código no tamanho real, dois pratos da demonstração com "Ver na mesa". Fechamento da conta trava a mesa e confere o total que o caixa viu.
 - 29/12/2026: fotos dos pratos (envio, troca e remoção no painel do dono; tipo conferido pelos bytes; até 3 MB; foto antiga apagada).
 - 29/12/2026: editar prato (nome, descrição, preço, categoria, serve, diâmetro), criar e renomear categorias. Demonstração com PIN 1234 deixa de ser criada em produção.
 - 28/12/2026: base do MVP (cardápio por QR da mesa, pedido, aprovação do garçom, cozinha, avisos, pedir a conta, caixa, cardápio do dono, mesas com QR code, testes e teste de fumaça).

@@ -15,13 +15,15 @@ type PratoSemente = {
   preco: number;
   serve?: number;
   diametro?: number;
+  /** Usa o prato 3D de exemplo, no diâmetro do prato, para testar o "Ver na mesa". */
+  exemplo3d?: boolean;
 };
 
 const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
   {
     categoria: "Petiscos",
     pratos: [
-      { nome: "Batata frita", descricao: "Porção crocante com sal e alecrim.", preco: 3200, serve: 2, diametro: 24 },
+      { nome: "Batata frita", descricao: "Porção crocante com sal e alecrim.", preco: 3200, serve: 2, diametro: 24, exemplo3d: true },
       { nome: "Pastel de angu", descricao: "Seis unidades, recheio de carne.", preco: 2800, serve: 2, diametro: 26 },
       { nome: "Bolinho de feijoada", descricao: "Oito unidades com couve crocante.", preco: 3400, serve: 3, diametro: 26 },
     ],
@@ -31,7 +33,7 @@ const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
     pratos: [
       { nome: "Tropeiro", descricao: "Feijão tropeiro, torresmo, ovo e couve.", preco: 4900, serve: 1, diametro: 27 },
       { nome: "Frango com quiabo", descricao: "Com angu e arroz.", preco: 4600, serve: 1, diametro: 27 },
-      { nome: "Filé à parmegiana", descricao: "Com arroz e fritas.", preco: 8900, serve: 2, diametro: 32 },
+      { nome: "Filé à parmegiana", descricao: "Com arroz e fritas.", preco: 8900, serve: 2, diametro: 32, exemplo3d: true },
     ],
   },
   {
@@ -65,9 +67,19 @@ export async function semearDemo(db: Db): Promise<void> {
       let ordem = 0;
       for (const p of bloco.pratos) {
         await tx.query(
-          `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, ordem)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [r.id, c.id, p.nome, p.descricao, p.preco, p.serve ?? 1, p.diametro ?? null, ordem++],
+          `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, modelo_glb_url, ordem)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            r.id,
+            c.id,
+            p.nome,
+            p.descricao,
+            p.preco,
+            p.serve ?? 1,
+            p.diametro ?? null,
+            p.exemplo3d && p.diametro ? `/api/modelos/exemplo/${p.diametro}.glb` : null,
+            ordem++,
+          ],
         );
       }
     }

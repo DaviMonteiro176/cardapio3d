@@ -105,6 +105,24 @@ try {
   conferir("arquivo fora do padrão dá 404", (await fetch(BASE + "/api/arquivos/..%2Fpackage.json")).status === 404);
   conferir("foto aparece no cardápio", (await req("GET", "/m/demo-mesa-2")).texto.includes(foto.foto_url ?? "sem-foto"));
 
+  const exemplo = await fetch(BASE + "/api/modelos/exemplo/24.glb");
+  const bytesExemplo = new Uint8Array(await exemplo.arrayBuffer());
+  conferir(
+    "prato 3D de exemplo é um GLB",
+    exemplo.status === 200 && exemplo.headers.get("content-type") === "model/gltf-binary" && new TextDecoder().decode(bytesExemplo.slice(0, 4)) === "glTF",
+  );
+  conferir("diâmetro inválido dá 400", (await fetch(BASE + "/api/modelos/exemplo/9999.glb")).status === 400);
+  conferir("cardápio oferece Ver na mesa", (await req("GET", "/m/demo-mesa-2")).texto.includes("Ver na mesa"));
+  const formModelo = new FormData();
+  formModelo.append("pratoId", "5");
+  formModelo.append("tipo", "glb");
+  formModelo.append("arquivo", new Blob([bytesExemplo], { type: "model/gltf-binary" }), "prato.glb");
+  const envioModelo = await fetch(BASE + "/api/equipe/bar-demo/modelo", { method: "POST", body: formModelo, headers: { cookie } });
+  const modelo = await envioModelo.json().catch(() => ({}));
+  conferir("dono envia modelo 3D", envioModelo.status === 200 && /\.glb$/.test(modelo.url ?? ""), JSON.stringify(modelo));
+  const modeloServido = await fetch(BASE + (modelo.url ?? "/api/arquivos/x"));
+  conferir("modelo é servido como GLB", modeloServido.headers.get("content-type") === "model/gltf-binary");
+
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
   }
