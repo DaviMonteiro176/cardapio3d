@@ -1,0 +1,107 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { detectarImagem, lerArquivo, nomeLocal, TAMANHO_MAXIMO_FOTO } from "@/lib/arquivos";
+import { buscarCardapio } from "@/lib/cardapio";
+import { criarBancoEmMemoria, type Db } from "@/lib/db";
+import { buscarRestaurantePorSlug, executarAcao, trocarFotoPrato } from "@/lib/equipe";
+import { semearDemo, SLUG_DEMO } from "@/lib/seed";
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
+const WEBP = new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBP")]);
+
+let pasta: string;
+let db: Db;
+let restauranteId: number;
+let pratoId: number;
+
+beforeAll(() => {
+  pasta = mkdtempSync(join(tmpdir(), "cardapio-fotos-"));
+  process.env.UPLOADS_DIR = pasta;
+});
+
+afterAll(() => {
+  rmSync(pasta, { recursive: true, force: true });
+  delete process.env.UPLOADS_DIR;
+});
+
+beforeEach(async () => {
+  db = await criarBancoEmMemoria();
+  await semearDemo(db);
+  restauranteId = (await buscarRestaurantePorSlug(db, SLUG_DEMO)).id;
+  pratoId = (await buscarCardapio(db, restauranteId))[0].pratos[0].id;
+});
+
+async function fotoDoPrato() {
+  const [p] = await db.query<{ foto_url: string | null }>("SELECT foto_url FROM pratos WHERE id = $1", [pratoId]);
+  return p.foto_url;
+}
+
+describe("tipo da imagem pelos primeiros bytes", () => {
+  it("reconhece JPG, PNG e WebP", () => {
+    expect(detectarImagem(JPG)?.ext).toBe("jpg");
+    expect(detectarImagem(PNG)?.ext).toBe("png");
+    expect(detectarImagem(WEBP)?.ext).toBe("webp");
+  });
+
+  it("recusa outros arquivos, mesmo com nome de imagem", () => {
+    expect(detectarImagem(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+    expect(detectarImagem(new Uint8Array([0x25, 0x50, 0x44, 0x46]))).toBeNull(); // PDF
+    expect(detectarImagem(new Uint8Array())).toBeNull();
+  });
+});
+
+describe("foto do prato", () => {
+  it("guarda a foto e o cardápio passa a mostrá-la", async () => {
+    const r = await trocarFotoPrato(db, restauranteId, pratoId, PNG);
+    expect(r.foto_url).toMatch(/^\/api\/arquivos\/[a-f0-9]{24}\.png$/);
+    expect(await fotoDoPrato()).toBe(r.foto_url);
+    const arquivo = await lerArquivo(nomeLocal(r.foto_url)!);
+    expect(arquivo?.mime).toBe("image/png");
+    expect(new Uint8Array(arquivo!.bytes)).toEqual(PNG);
+  });
+
+  it("trocar a foto apaga a antiga do disco", async () => {
+    const a = await trocarFotoPrato(db, restauranteId, pratoId, PNG);
+    const b = await trocarFotoPrato(db, restauranteId, pratoId, JPG);
+    expect(await lerArquivo(nomeLocal(a.foto_url)!)).toBeNull();
+    expect(await lerArquivo(nomeLocal(b.foto_url)!)).not.toBeNull();
+  });
+
+  it("remover a foto limpa o prato e o arquivo", async () => {
+    const a = await trocarFotoPrato(db, restauranteId, pratoId, PNG);
+    await executarAcao(db, restauranteId, { acao: "remover_foto", pratoId });
+    expect(await fotoDoPrato()).toBeNull();
+    expect(await lerArquivo(nomeLocal(a.foto_url)!)).toBeNull();
+  });
+
+  it("recusa arquivo que não é imagem, vazio ou grande demais, sem gravar nada", async () => {
+    const antes = readdirSync(pasta).length;
+    await expect(trocarFotoPrato(db, restauranteId, pratoId, new TextEncoder().encode("oi"))).rejects.toMatchObject({ status: 415 });
+    await expect(trocarFotoPrato(db, restauranteId, pratoId, new Uint8Array())).rejects.toThrow(/vazio/);
+    const grande = new Uint8Array(TAMANHO_MAXIMO_FOTO + 1);
+    grande.set(PNG);
+    await expect(trocarFotoPrato(db, restauranteId, pratoId, grande)).rejects.toMatchObject({ status: 413 });
+    expect(readdirSync(pasta).length).toBe(antes);
+    expect(await fotoDoPrato()).toBeNull();
+  });
+
+  it("não deixa outro restaurante trocar a foto, e não grava o arquivo", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    const antes = readdirSync(pasta).length;
+    await expect(trocarFotoPrato(db, outro.id, pratoId, PNG)).rejects.toMatchObject({ status: 404 });
+    await expect(executarAcao(db, outro.id, { acao: "remover_foto", pratoId })).rejects.toMatchObject({ status: 404 });
+    expect(readdirSync(pasta).length).toBe(antes);
+  });
+
+  it("só serve nomes no formato gerado pelo sistema", async () => {
+    expect(await lerArquivo("../../package.json")).toBeNull();
+    expect(await lerArquivo("abc.png")).toBeNull();
+    expect(nomeLocal("https://exemplo.com/foto.png")).toBeNull();
+    expect(nomeLocal("/api/arquivos/../segredo")).toBeNull();
+  });
+});

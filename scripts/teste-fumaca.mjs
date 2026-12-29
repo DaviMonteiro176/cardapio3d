@@ -13,7 +13,7 @@ const pasta = mkdtempSync(join(tmpdir(), "cardapio-fumaca-"));
 // Roda o Next direto pelo node, num grupo de processos próprio, para poder
 // encerrar o servidor inteiro no fim (com "npx" o next-server ficava vivo).
 const servidor = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", PORTA], {
-  env: { ...process.env, PGLITE_DIR: join(pasta, "db"), SESSION_SECRET: "fumaca-segredo-1234567890", SEMEAR_DEMO: "sim" },
+  env: { ...process.env, PGLITE_DIR: join(pasta, "db"), SESSION_SECRET: "fumaca-segredo-1234567890", SEMEAR_DEMO: "sim", UPLOADS_DIR: join(pasta, "uploads") },
   stdio: ["ignore", "pipe", "pipe"],
   detached: true,
 });
@@ -93,6 +93,17 @@ try {
   });
   conferir("dono edita prato", edicao.status === 200, edicao.texto);
   conferir("cardápio mostra o prato editado", (await req("GET", "/m/demo-mesa-2")).texto.includes("Pudim"));
+
+  const form = new FormData();
+  form.append("pratoId", "1");
+  form.append("foto", new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])], { type: "image/png" }), "batata.png");
+  const envio = await fetch(BASE + "/api/equipe/bar-demo/foto", { method: "POST", body: form, headers: { cookie } });
+  const foto = await envio.json().catch(() => ({}));
+  conferir("dono envia foto do prato", envio.status === 200 && /^\/api\/arquivos\//.test(foto.foto_url ?? ""), JSON.stringify(foto));
+  const servida = await fetch(BASE + (foto.foto_url ?? "/api/arquivos/x"));
+  conferir("foto é servida como PNG", servida.status === 200 && servida.headers.get("content-type") === "image/png");
+  conferir("arquivo fora do padrão dá 404", (await fetch(BASE + "/api/arquivos/..%2Fpackage.json")).status === 404);
+  conferir("foto aparece no cardápio", (await req("GET", "/m/demo-mesa-2")).texto.includes(foto.foto_url ?? "sem-foto"));
 
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);

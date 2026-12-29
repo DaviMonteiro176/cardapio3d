@@ -8,6 +8,7 @@ import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, type StatusPedido } from "./pedidos";
+import { apagarArquivo, guardarImagem } from "./arquivos";
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
   recebido: ["preparando", "pronto", "recusado"],
@@ -289,6 +290,17 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       if (linhas.length === 0) throw naoEncontrado("Categoria");
       return { ok: true };
     }
+    case "remover_foto": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const [antes] = await db.query<{ foto_url: string | null }>(
+        "SELECT foto_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      if (!antes) throw naoEncontrado("Prato");
+      await db.query("UPDATE pratos SET foto_url = NULL WHERE id = $1 AND restaurante_id = $2", [pratoId, restauranteId]);
+      await apagarArquivo(antes.foto_url);
+      return { ok: true };
+    }
     case "criar_mesa": {
       const numero = inteiroPositivo(a.numero, "Número da mesa");
       const [existe] = await db.query("SELECT id FROM mesas WHERE restaurante_id = $1 AND numero = $2", [restauranteId, numero]);
@@ -309,4 +321,21 @@ export async function buscarRestaurantePorSlug(db: Db, slug: string) {
   );
   if (!r) throw naoEncontrado("Restaurante");
   return r;
+}
+
+/**
+ * Troca a foto de um prato. Confere o dono do prato antes de gravar o arquivo
+ * e apaga a foto antiga depois que a nova já está salva.
+ */
+export async function trocarFotoPrato(db: Db, restauranteId: number, pratoIdBruto: unknown, bytes: Uint8Array) {
+  const pratoId = inteiroPositivo(pratoIdBruto, "Prato");
+  const [antes] = await db.query<{ foto_url: string | null }>(
+    "SELECT foto_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
+    [pratoId, restauranteId],
+  );
+  if (!antes) throw naoEncontrado("Prato");
+  const url = await guardarImagem(bytes);
+  await db.query("UPDATE pratos SET foto_url = $1 WHERE id = $2 AND restaurante_id = $3", [url, pratoId, restauranteId]);
+  await apagarArquivo(antes.foto_url);
+  return { ok: true, foto_url: url };
 }

@@ -2,6 +2,26 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 29/12/2026, 6h40 (rodada 2): fotos dos pratos
+
+**O que foi feito**
+- O dono põe, troca e remove a foto de cada prato no painel do cardápio. O cliente já vê a foto no cardápio e no detalhe.
+- O tipo do arquivo é conferido pelos primeiros bytes (JPG, PNG ou WebP), não pelo nome. Limite de 3 MB.
+- As fotos ficam em `./.data/uploads` (ou `UPLOADS_DIR`) e são servidas por `/api/arquivos/[nome]`, que só aceita
+  nomes no formato que o próprio sistema gera (evita ler outros arquivos do servidor).
+- O arquivo só é gravado depois de conferir que o prato é do restaurante logado; a foto antiga é apagada na troca.
+
+**Revisão de código (área: pedidos)**
+- Reli `lib/pedidos.ts`. Não achei defeito. Ficou uma ideia: limitar a frequência de pedidos por mesa, contra
+  clique duplo e abuso (foi para o ROADMAP).
+
+**Testes**
+- 40 testes passando (8 novos de fotos: tipos, troca, remoção, limites, isolamento entre restaurantes, nomes inválidos).
+- Teste de fumaça com 4 verificações novas (envio da foto, foto servida como PNG, nome inválido dá 404, foto no cardápio).
+
+**Próximo passo**
+- Modelos 3D por prato (envio de GLB e USDZ) e um prato de demonstração com modelo em escala real.
+
 ## 29/12/2026, 3h40 (rodada 1): editar pratos e categorias
 
 **O que foi feito**

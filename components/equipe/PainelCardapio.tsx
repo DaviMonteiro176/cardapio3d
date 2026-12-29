@@ -5,6 +5,7 @@ import type { Categoria, Prato } from "@/lib/cardapio";
 import { formatarReais, lerPreco } from "@/lib/dinheiro";
 import { useConsultaPeriodica } from "../cliente-api";
 import { usarAcao } from "./usarAcao";
+import EnviarFoto from "./EnviarFoto";
 
 type CamposPrato = { categoriaId: string; nome: string; descricao: string; preco: string; serve: string; diametroCm: string };
 
@@ -170,7 +171,16 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                         {!p.disponivel ? " · pausado" : ""}
                       </span>
                     </span>
-                    <span style={{ display: "flex", gap: 6 }}>
+                    <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      <EnviarFoto
+                        slug={slug}
+                        pratoId={p.id}
+                        fotoUrl={p.foto_url}
+                        aoMudar={atualizar}
+                        aoRemover={() => {
+                          if (confirm(`Remover a foto de ${p.nome}?`)) agir({ acao: "remover_foto", pratoId: p.id });
+                        }}
+                      />
                       <button disabled={ocupado} onClick={() => setEditando(p.id)}>
                         Editar
                       </button>
@@ -208,7 +218,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
           <input aria-label="Nome da categoria nova" required maxLength={40} placeholder="Ex.: Sobremesas" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
           <button className="primario" disabled={ocupado}>Criar</button>
         </form>
-        <p className="suave pequeno">Fotos e modelos 3D dos pratos chegam numa próxima etapa.</p>
+        <p className="suave pequeno">Fotos em JPG, PNG ou WebP, até 3 MB. Uma foto de cima, com boa luz, mostra melhor o tamanho do prato. Os modelos 3D chegam numa próxima etapa.</p>
       </section>
     </div>
   );
