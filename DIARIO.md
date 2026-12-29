@@ -2,6 +2,30 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 29/12/2026, 3h40 (rodada 1): editar pratos e categorias
+
+**O que foi feito**
+- Dono edita prato inteiro no painel (nome, descrição, preço, categoria, serve, diâmetro) e cria e renomeia categorias,
+  sem nome repetido. Categoria vazia continua escondida para o cliente.
+- Validação dos campos de prato unificada em `lerCamposPrato` (criar e editar usam a mesma), com limites de preço,
+  pessoas e diâmetro.
+
+**Revisão de código (área: banco)**
+- Achei que o restaurante de demonstração, com PIN 1234, seria criado também em produção. Agora só é criado fora de
+  produção, ou com `SEMEAR_DEMO=sim`. O teste de fumaça passa `SEMEAR_DEMO=sim`.
+
+**Testes**
+- 32 testes passando (5 novos: edição, pedido antigo mantém nome e preço da hora do pedido, validação e isolamento
+  da edição, categorias, regra da demonstração).
+- Teste de fumaça com 3 verificações novas (criar categoria, editar prato, cardápio mostra a edição), tudo passando.
+
+**Decisão**
+- O teste de interface com Playwright precisa instalar pacote e navegador novos. Nas rodadas automáticas não instalo
+  pacote novo sem o sim do Davi, então o item foi para "Precisa do Davi" e a regra entrou no CLAUDE.md.
+
+**Próximo passo**
+- Fotos dos pratos (envio pelo painel do dono), depois modelos 3D por prato.
+
 ## 28/12/2026, 19h: base do MVP
 
 **O que foi feito**

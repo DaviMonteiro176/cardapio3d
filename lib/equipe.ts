@@ -130,6 +130,31 @@ function inteiroPositivo(v: unknown, campo: string): number {
   return n;
 }
 
+/** Lê e valida os campos de um prato vindos do painel do dono. */
+export function lerCamposPrato(a: Record<string, unknown>) {
+  const nome = String(a.nome ?? "").trim().slice(0, 80);
+  if (!nome) throw new ErroDeNegocio("Dê um nome ao prato.");
+  const preco = Number(a.precoCentavos);
+  if (!Number.isInteger(preco) || preco < 0 || preco > 10_000_000) throw new ErroDeNegocio("Preço inválido.");
+  const vazio = (v: unknown) => v === undefined || v === null || v === "";
+  const serve = vazio(a.serve) ? 1 : inteiroPositivo(a.serve, "Quantidade de pessoas");
+  const diametro = vazio(a.diametroCm) ? null : inteiroPositivo(a.diametroCm, "Diâmetro");
+  if (serve > 50) throw new ErroDeNegocio("Quantidade de pessoas inválida.");
+  if (diametro !== null && diametro > 200) throw new ErroDeNegocio("Diâmetro inválido. Use centímetros.");
+  return { nome, descricao: String(a.descricao ?? "").trim().slice(0, 300), preco, serve, diametro };
+}
+
+function nomeCategoria(v: unknown): string {
+  const nome = String(v ?? "").trim().slice(0, 40);
+  if (!nome) throw new ErroDeNegocio("Dê um nome à categoria.");
+  return nome;
+}
+
+async function conferirCategoria(db: Db, restauranteId: number, categoriaId: number) {
+  const [cat] = await db.query("SELECT id FROM categorias WHERE id = $1 AND restaurante_id = $2", [categoriaId, restauranteId]);
+  if (!cat) throw naoEncontrado("Categoria");
+}
+
 export type Acao = { acao: string; [k: string]: unknown };
 
 /** Executa uma ação da equipe. Toda ação confere que o alvo é do restaurante logado. */
@@ -211,21 +236,58 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       return { ok: true, disponivel: linhas[0].disponivel };
     }
     case "criar_prato": {
+      const dados = lerCamposPrato(a);
       const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
-      const nome = String(a.nome ?? "").trim().slice(0, 80);
-      if (!nome) throw new ErroDeNegocio("Dê um nome ao prato.");
-      const preco = Number(a.precoCentavos);
-      if (!Number.isInteger(preco) || preco < 0) throw new ErroDeNegocio("Preço inválido.");
-      const serve = a.serve === undefined || a.serve === "" ? 1 : inteiroPositivo(a.serve, "Quantidade de pessoas");
-      const diametro = a.diametroCm === undefined || a.diametroCm === "" ? null : inteiroPositivo(a.diametroCm, "Diâmetro");
-      const [cat] = await db.query("SELECT id FROM categorias WHERE id = $1 AND restaurante_id = $2", [categoriaId, restauranteId]);
-      if (!cat) throw naoEncontrado("Categoria");
+      await conferirCategoria(db, restauranteId, categoriaId);
       const [p] = await db.query<{ id: number }>(
         `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, ordem)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 1000) RETURNING id`,
-        [restauranteId, categoriaId, nome, String(a.descricao ?? "").trim().slice(0, 300), preco, serve, diametro],
+        [restauranteId, categoriaId, dados.nome, dados.descricao, dados.preco, dados.serve, dados.diametro],
       );
       return { ok: true, pratoId: p.id };
+    }
+    case "editar_prato": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const dados = lerCamposPrato(a);
+      const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
+      await conferirCategoria(db, restauranteId, categoriaId);
+      const linhas = await db.query(
+        `UPDATE pratos SET categoria_id = $1, nome = $2, descricao = $3, preco_centavos = $4, serve = $5, diametro_cm = $6
+          WHERE id = $7 AND restaurante_id = $8 RETURNING id`,
+        [categoriaId, dados.nome, dados.descricao, dados.preco, dados.serve, dados.diametro, pratoId, restauranteId],
+      );
+      if (linhas.length === 0) throw naoEncontrado("Prato");
+      return { ok: true };
+    }
+    case "criar_categoria": {
+      const nome = nomeCategoria(a.nome);
+      const [existe] = await db.query(
+        "SELECT id FROM categorias WHERE restaurante_id = $1 AND lower(nome) = lower($2)",
+        [restauranteId, nome],
+      );
+      if (existe) throw new ErroDeNegocio(`A categoria ${nome} já existe.`, 409);
+      const [c] = await db.query<{ id: number }>(
+        `INSERT INTO categorias (restaurante_id, nome, ordem)
+         VALUES ($1, $2, COALESCE((SELECT MAX(ordem) + 1 FROM categorias WHERE restaurante_id = $1), 0))
+         RETURNING id`,
+        [restauranteId, nome],
+      );
+      return { ok: true, categoriaId: c.id };
+    }
+    case "renomear_categoria": {
+      const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
+      const nome = nomeCategoria(a.nome);
+      const [outra] = await db.query(
+        "SELECT id FROM categorias WHERE restaurante_id = $1 AND lower(nome) = lower($2) AND id <> $3",
+        [restauranteId, nome, categoriaId],
+      );
+      if (outra) throw new ErroDeNegocio(`A categoria ${nome} já existe.`, 409);
+      const linhas = await db.query(
+        "UPDATE categorias SET nome = $1 WHERE id = $2 AND restaurante_id = $3 RETURNING id",
+        [nome, categoriaId, restauranteId],
+      );
+      if (linhas.length === 0) throw naoEncontrado("Categoria");
+      return { ok: true };
     }
     case "criar_mesa": {
       const numero = inteiroPositivo(a.numero, "Número da mesa");

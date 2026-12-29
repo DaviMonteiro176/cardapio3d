@@ -5,6 +5,7 @@ import { buscarCardapio, buscarMesa } from "@/lib/cardapio";
 import { chamar, criarPedido, situacaoDaMesa, validarPedido } from "@/lib/pedidos";
 import { buscarRestaurantePorSlug, executarAcao, painelCaixa, painelCozinha, painelGarcom, podeAvancar } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
+import { deveSemearDemo } from "@/lib/db";
 
 let db: Db;
 let restauranteId: number;
@@ -214,7 +215,69 @@ describe("dono", () => {
     await expect(executarAcao(db, restauranteId, { acao: "criar_mesa", numero: 7 })).rejects.toMatchObject({ status: 409 });
   });
 
+  it("edita prato: nome, preço, categoria, serve e diâmetro", async () => {
+    const [bebidas] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE nome = 'Bebidas'");
+    await executarAcao(db, restauranteId, {
+      acao: "editar_prato",
+      pratoId: pratos["Tropeiro"],
+      categoriaId: bebidas.id,
+      nome: "Tropeiro da casa",
+      descricao: "Novo",
+      precoCentavos: 5200,
+      serve: 2,
+      diametroCm: 30,
+    });
+    const todos = (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos);
+    const p = todos.find((t) => t.id === pratos["Tropeiro"])!;
+    expect(p).toMatchObject({ nome: "Tropeiro da casa", preco_centavos: 5200, serve: 2, diametro_cm: 30, categoria_id: bebidas.id });
+  });
+
+  it("pedido antigo guarda o nome e o preço da hora do pedido", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const [cat] = await db.query<{ id: number }>("SELECT categoria_id AS id FROM pratos WHERE id = $1", [pratos["Tropeiro"]]);
+    await executarAcao(db, restauranteId, {
+      acao: "editar_prato", pratoId: pratos["Tropeiro"], categoriaId: cat.id, nome: "Tropeiro novo", precoCentavos: 9900,
+    });
+    const situacao = await situacaoDaMesa(db, "demo-mesa-1");
+    expect(situacao.conta!.itens).toEqual([expect.objectContaining({ nome: "Tropeiro", preco_centavos: 4900 })]);
+  });
+
+  it("valida a edição e não edita prato de outro restaurante", async () => {
+    const [cat] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE restaurante_id = $1 LIMIT 1", [restauranteId]);
+    const base = { acao: "editar_prato", pratoId: pratos["Tropeiro"], categoriaId: cat.id, nome: "X", precoCentavos: 100 };
+    await expect(executarAcao(db, restauranteId, { ...base, nome: "  " })).rejects.toThrow(/nome/);
+    await expect(executarAcao(db, restauranteId, { ...base, precoCentavos: -1 })).rejects.toThrow(/Preço/);
+    await expect(executarAcao(db, restauranteId, { ...base, diametroCm: 500 })).rejects.toThrow(/Diâmetro/);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(executarAcao(db, outro.id, base)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("cria e renomeia categoria sem repetir nome", async () => {
+    const r = (await executarAcao(db, restauranteId, { acao: "criar_categoria", nome: "Sobremesas" })) as { categoriaId: number };
+    await expect(executarAcao(db, restauranteId, { acao: "criar_categoria", nome: "sobremesas" })).rejects.toMatchObject({ status: 409 });
+    await executarAcao(db, restauranteId, { acao: "renomear_categoria", categoriaId: r.categoriaId, nome: "Doces" });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "renomear_categoria", categoriaId: r.categoriaId, nome: "Bebidas" }),
+    ).rejects.toMatchObject({ status: 409 });
+    const todas = await buscarCardapio(db, restauranteId, false);
+    expect(todas.at(-1)!.nome).toBe("Doces");
+    // Categoria vazia não aparece para o cliente.
+    expect((await buscarCardapio(db, restauranteId)).some((c) => c.nome === "Doces")).toBe(false);
+  });
+
   it("recusa ação desconhecida", async () => {
     await expect(executarAcao(db, restauranteId, { acao: "apagar_tudo" })).rejects.toThrow(/desconhecida/);
+  });
+});
+
+describe("demonstração em produção", () => {
+  it("só semeia fora de produção, salvo pedido explícito", () => {
+    expect(deveSemearDemo({ NODE_ENV: "development" })).toBe(true);
+    expect(deveSemearDemo({ NODE_ENV: "production" })).toBe(false);
+    expect(deveSemearDemo({ NODE_ENV: "production", SEMEAR_DEMO: "sim" })).toBe(true);
+    expect(deveSemearDemo({ NODE_ENV: "development", SEMEAR_DEMO: "nao" })).toBe(false);
   });
 });

@@ -1,89 +1,212 @@
 "use client";
 
 import { useState } from "react";
-import type { Categoria } from "@/lib/cardapio";
+import type { Categoria, Prato } from "@/lib/cardapio";
 import { formatarReais, lerPreco } from "@/lib/dinheiro";
 import { useConsultaPeriodica } from "../cliente-api";
 import { usarAcao } from "./usarAcao";
 
+type CamposPrato = { categoriaId: string; nome: string; descricao: string; preco: string; serve: string; diametroCm: string };
+
+const VAZIO: CamposPrato = { categoriaId: "", nome: "", descricao: "", preco: "", serve: "1", diametroCm: "" };
+
+function camposDe(p: Prato): CamposPrato {
+  return {
+    categoriaId: String(p.categoria_id),
+    nome: p.nome,
+    descricao: p.descricao,
+    preco: (p.preco_centavos / 100).toFixed(2).replace(".", ","),
+    serve: String(p.serve),
+    diametroCm: p.diametro_cm ? String(p.diametro_cm) : "",
+  };
+}
+
+/** Formulário de prato, usado para criar e para editar. */
+function FormPrato({
+  categorias,
+  inicial,
+  rotulo,
+  ocupado,
+  aoSalvar,
+  aoCancelar,
+}: {
+  categorias: Categoria[];
+  inicial: CamposPrato;
+  rotulo: string;
+  ocupado: boolean;
+  aoSalvar: (dados: Record<string, unknown>) => Promise<boolean>;
+  aoCancelar?: () => void;
+}) {
+  const [campos, setCampos] = useState(inicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const mudar = (k: keyof CamposPrato) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setCampos({ ...campos, [k]: e.target.value });
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    const precoCentavos = lerPreco(campos.preco);
+    if (precoCentavos === null) {
+      setErro("Preço inválido. Use, por exemplo, 32,50.");
+      return;
+    }
+    const ok = await aoSalvar({
+      categoriaId: Number(campos.categoriaId),
+      nome: campos.nome,
+      descricao: campos.descricao,
+      precoCentavos,
+      serve: campos.serve,
+      diametroCm: campos.diametroCm,
+    });
+    if (ok && !aoCancelar) setCampos({ ...VAZIO, categoriaId: campos.categoriaId });
+  }
+
+  return (
+    <form onSubmit={salvar} className="lista">
+      <select required aria-label="Categoria" value={campos.categoriaId} onChange={mudar("categoriaId")}>
+        <option value="">Categoria</option>
+        {categorias.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.nome}
+          </option>
+        ))}
+      </select>
+      <input required aria-label="Nome" placeholder="Nome" maxLength={80} value={campos.nome} onChange={mudar("nome")} />
+      <input aria-label="Descrição" placeholder="Descrição" maxLength={300} value={campos.descricao} onChange={mudar("descricao")} />
+      <input required aria-label="Preço" placeholder="Preço (ex.: 32,50)" inputMode="decimal" value={campos.preco} onChange={mudar("preco")} />
+      <div style={{ display: "flex", gap: 8 }}>
+        <input type="number" min={1} max={50} aria-label="Serve quantas pessoas" placeholder="Serve" value={campos.serve} onChange={mudar("serve")} />
+        <input type="number" min={1} max={200} aria-label="Diâmetro do prato em cm" placeholder="Diâmetro (cm)" value={campos.diametroCm} onChange={mudar("diametroCm")} />
+      </div>
+      {erro && <p className="erro" style={{ margin: 0 }}>{erro}</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="primario" style={{ flex: 1 }} disabled={ocupado}>
+          {rotulo}
+        </button>
+        {aoCancelar && (
+          <button type="button" onClick={aoCancelar}>
+            Cancelar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function NomeCategoria({ categoria, ocupado, renomear }: { categoria: Categoria; ocupado: boolean; renomear: (nome: string) => Promise<boolean> }) {
+  const [editando, setEditando] = useState(false);
+  const [nome, setNome] = useState(categoria.nome);
+  if (!editando) {
+    return (
+      <div className="linha" style={{ alignItems: "center" }}>
+        <h2>{categoria.nome}</h2>
+        <button onClick={() => { setNome(categoria.nome); setEditando(true); }}>Renomear</button>
+      </div>
+    );
+  }
+  return (
+    <form
+      style={{ display: "flex", gap: 8, margin: "16px 0" }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await renomear(nome)) setEditando(false);
+      }}
+    >
+      <input aria-label="Nome da categoria" required maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} />
+      <button className="primario" disabled={ocupado}>Salvar</button>
+      <button type="button" onClick={() => setEditando(false)}>Cancelar</button>
+    </form>
+  );
+}
+
 export default function PainelCardapio({ slug }: { slug: string }) {
   const { dados, erro, atualizar } = useConsultaPeriodica<{ categorias: Categoria[] }>(`/api/equipe/${slug}/painel?visao=dono`, 15000);
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
-  const [novo, setNovo] = useState({ categoriaId: "", nome: "", descricao: "", preco: "", serve: "1", diametroCm: "" });
-  const [erroForm, setErroForm] = useState<string | null>(null);
+  const [editando, setEditando] = useState<number | null>(null);
+  const [novaCategoria, setNovaCategoria] = useState("");
 
   if (!dados) return <p className="suave">{erro ?? "Carregando…"}</p>;
-
-  async function criar(e: React.FormEvent) {
-    e.preventDefault();
-    setErroForm(null);
-    const precoCentavos = lerPreco(novo.preco);
-    if (precoCentavos === null) {
-      setErroForm("Preço inválido. Use, por exemplo, 32,50.");
-      return;
-    }
-    const r = await agir({
-      acao: "criar_prato",
-      categoriaId: Number(novo.categoriaId),
-      nome: novo.nome,
-      descricao: novo.descricao,
-      precoCentavos,
-      serve: novo.serve,
-      diametroCm: novo.diametroCm,
-    });
-    if (r) setNovo({ ...novo, nome: "", descricao: "", preco: "", diametroCm: "" });
-  }
+  const categorias = dados.categorias;
 
   return (
     <div className="colunas">
       <section>
         {erroAcao && <p className="erro">{erroAcao}</p>}
-        {dados.categorias.map((c) => (
+        {categorias.length === 0 && <p className="suave">Crie uma categoria para começar o cardápio.</p>}
+        {categorias.map((c) => (
           <div key={c.id}>
-            <h2>{c.nome}</h2>
+            <NomeCategoria
+              categoria={c}
+              ocupado={ocupado}
+              renomear={async (nome) => (await agir({ acao: "renomear_categoria", categoriaId: c.id, nome })) !== null}
+            />
+            {c.pratos.length === 0 && <p className="suave pequeno">Nenhum prato nesta categoria. Ela não aparece para o cliente.</p>}
             <div className="lista">
-              {c.pratos.map((p) => (
-                <div key={p.id} className="cartao linha" style={{ alignItems: "center", opacity: p.disponivel ? 1 : 0.6 }}>
-                  <span>
-                    <strong>{p.nome}</strong> · {formatarReais(p.preco_centavos)}
-                    <br />
-                    <span className="suave pequeno">
-                      Serve {p.serve}
-                      {p.diametro_cm ? ` · ${p.diametro_cm} cm` : ""}
-                      {p.modelo_glb_url ? " · tem 3D" : ""}
+              {c.pratos.map((p) =>
+                editando === p.id ? (
+                  <div key={p.id} className="cartao">
+                    <FormPrato
+                      categorias={categorias}
+                      inicial={camposDe(p)}
+                      rotulo="Salvar alterações"
+                      ocupado={ocupado}
+                      aoCancelar={() => setEditando(null)}
+                      aoSalvar={async (dadosPrato) => {
+                        const ok = (await agir({ acao: "editar_prato", pratoId: p.id, ...dadosPrato })) !== null;
+                        if (ok) setEditando(null);
+                        return ok;
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div key={p.id} className="cartao linha" style={{ alignItems: "center", opacity: p.disponivel ? 1 : 0.6 }}>
+                    <span>
+                      <strong>{p.nome}</strong> · {formatarReais(p.preco_centavos)}
+                      <br />
+                      <span className="suave pequeno">
+                        Serve {p.serve}
+                        {p.diametro_cm ? ` · ${p.diametro_cm} cm` : ""}
+                        {p.modelo_glb_url ? " · tem 3D" : ""}
+                        {!p.disponivel ? " · pausado" : ""}
+                      </span>
                     </span>
-                  </span>
-                  <button disabled={ocupado} onClick={() => agir({ acao: "alternar_prato", pratoId: p.id })}>
-                    {p.disponivel ? "Acabou" : "Voltou"}
-                  </button>
-                </div>
-              ))}
+                    <span style={{ display: "flex", gap: 6 }}>
+                      <button disabled={ocupado} onClick={() => setEditando(p.id)}>
+                        Editar
+                      </button>
+                      <button disabled={ocupado} onClick={() => agir({ acao: "alternar_prato", pratoId: p.id })}>
+                        {p.disponivel ? "Acabou" : "Voltou"}
+                      </button>
+                    </span>
+                  </div>
+                ),
+              )}
             </div>
           </div>
         ))}
       </section>
       <section>
         <h2>Novo prato</h2>
-        <form onSubmit={criar} className="cartao lista">
-          <select required value={novo.categoriaId} onChange={(e) => setNovo({ ...novo, categoriaId: e.target.value })}>
-            <option value="">Categoria</option>
-            {dados.categorias.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-          <input required placeholder="Nome" maxLength={80} value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
-          <input placeholder="Descrição" maxLength={300} value={novo.descricao} onChange={(e) => setNovo({ ...novo, descricao: e.target.value })} />
-          <input required placeholder="Preço (ex.: 32,50)" inputMode="decimal" value={novo.preco} onChange={(e) => setNovo({ ...novo, preco: e.target.value })} />
-          <div style={{ display: "flex", gap: 8 }}>
-            <input type="number" min={1} placeholder="Serve" value={novo.serve} onChange={(e) => setNovo({ ...novo, serve: e.target.value })} />
-            <input type="number" min={1} placeholder="Diâmetro (cm)" value={novo.diametroCm} onChange={(e) => setNovo({ ...novo, diametroCm: e.target.value })} />
-          </div>
-          {erroForm && <p className="erro" style={{ margin: 0 }}>{erroForm}</p>}
-          <button className="primario" disabled={ocupado}>
-            Adicionar prato
-          </button>
+        <div className="cartao">
+          <FormPrato
+            categorias={categorias}
+            inicial={VAZIO}
+            rotulo="Adicionar prato"
+            ocupado={ocupado}
+            aoSalvar={async (dadosPrato) => (await agir({ acao: "criar_prato", ...dadosPrato })) !== null}
+          />
+        </div>
+        <h2>Nova categoria</h2>
+        <form
+          className="cartao"
+          style={{ display: "flex", gap: 8 }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if ((await agir({ acao: "criar_categoria", nome: novaCategoria })) !== null) setNovaCategoria("");
+          }}
+        >
+          <input aria-label="Nome da categoria nova" required maxLength={40} placeholder="Ex.: Sobremesas" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
+          <button className="primario" disabled={ocupado}>Criar</button>
         </form>
         <p className="suave pequeno">Fotos e modelos 3D dos pratos chegam numa próxima etapa.</p>
       </section>

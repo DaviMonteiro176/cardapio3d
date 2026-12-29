@@ -5,13 +5,13 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Teste de interface no navegador (Playwright): cliente pede, garçom aprova, cozinha prepara, caixa fecha.
-- [ ] Editar prato (nome, descrição, preço, categoria, serve, diâmetro) e criar ou renomear categorias no painel do dono.
 - [ ] Fotos dos pratos: envio pelo painel do dono, guardadas em pasta local no desenvolvimento, com tamanho e tipo limitados.
 - [ ] Modelos 3D por prato: envio de GLB e USDZ no painel do dono e botão "Ver na mesa" no cardápio.
 - [ ] Prato de demonstração com um GLB de exemplo em escala real, para testar o "Ver na mesa" sem modelar nada.
 - [ ] Garçom lança pedido já aprovado pela tela de mesas (hoje ele abre o cardápio do cliente e depois aprova).
 - [ ] Aviso no caixa e no garçom para mesa aberta há muito tempo sem pedido novo.
+- [ ] Reordenar categorias e pratos no painel do dono (subir e descer).
+- [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
 ## Prioridade média
 
@@ -37,6 +37,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Precisa do Davi
 
+- [ ] Autorizar instalar o Playwright e o navegador dele, para o teste de interface no navegador (cliente pede, garçom aprova, cozinha prepara, caixa fecha). Nas rodadas automáticas não instalo pacote novo sem o sim dele.
 - [ ] Publicar na Vercel e criar o banco no Supabase (contas e chaves são dele). Depois: definir `DATABASE_URL`, `SESSION_SECRET` e `APP_URL`.
 - [ ] Decidir nome do produto, preços e domínio.
 - [ ] Fotos e modelos 3D de um restaurante piloto.
@@ -47,4 +48,5 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 29/12/2026: editar prato (nome, descrição, preço, categoria, serve, diâmetro), criar e renomear categorias. Demonstração com PIN 1234 deixa de ser criada em produção.
 - 28/12/2026: base do MVP (cardápio por QR da mesa, pedido, aprovação do garçom, cozinha, avisos, pedir a conta, caixa, cardápio do dono, mesas com QR code, testes e teste de fumaça).

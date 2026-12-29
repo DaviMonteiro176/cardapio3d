@@ -99,6 +99,16 @@ async function criarBancoPostgres(url: string): Promise<Db> {
   return deSql(sql as unknown as Conexao);
 }
 
+/**
+ * O restaurante de demonstração (PIN 1234) só é criado fora de produção,
+ * ou em produção se SEMEAR_DEMO=sim. SEMEAR_DEMO=nao desliga sempre.
+ */
+export function deveSemearDemo(env: Record<string, string | undefined>): boolean {
+  if (env.SEMEAR_DEMO === "nao") return false;
+  if (env.SEMEAR_DEMO === "sim") return true;
+  return env.NODE_ENV !== "production";
+}
+
 const global = globalThis as unknown as { __cardapioDb?: Promise<Db> };
 
 /** Banco da aplicação (um só por processo). Aplica o esquema e semeia a demonstração. */
@@ -108,7 +118,7 @@ export function getDb(): Promise<Db> {
       const url = process.env.DATABASE_URL;
       const db = url ? await criarBancoPostgres(url) : await criarBancoLocal();
       await db.exec(SCHEMA_SQL);
-      if (process.env.SEMEAR_DEMO !== "nao") {
+      if (deveSemearDemo(process.env)) {
         await semearDemo(db);
       }
       return db;

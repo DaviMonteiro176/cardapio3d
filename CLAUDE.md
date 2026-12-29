@@ -34,7 +34,8 @@ Quando uma mensagem pedir uma "Rodada de evolução", faça este ciclo inteiro:
 - Colocar senhas, chaves ou tokens no código. Configuração vai em variáveis de ambiente (ver `.env.example`).
 - Criar contas, contratar serviços pagos ou depender de serviço externo que precise de chave. Itens assim vão
   para a seção "Precisa do Davi" do ROADMAP.
-- Instalar pacote pouco conhecido. Só pacotes amplamente usados do npm, e o motivo vai no DIARIO.
+- Instalar pacote novo numa rodada automática. Item que precise de pacote novo vai para "Precisa do Davi"
+  no ROADMAP, com o nome do pacote e o motivo. Com o Davi presente, só pacotes amplamente usados do npm.
 
 ## Se travar
 

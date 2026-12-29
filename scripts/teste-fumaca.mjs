@@ -13,7 +13,7 @@ const pasta = mkdtempSync(join(tmpdir(), "cardapio-fumaca-"));
 // Roda o Next direto pelo node, num grupo de processos próprio, para poder
 // encerrar o servidor inteiro no fim (com "npx" o next-server ficava vivo).
 const servidor = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", PORTA], {
-  env: { ...process.env, PGLITE_DIR: join(pasta, "db"), SESSION_SECRET: "fumaca-segredo-1234567890" },
+  env: { ...process.env, PGLITE_DIR: join(pasta, "db"), SESSION_SECRET: "fumaca-segredo-1234567890", SEMEAR_DEMO: "sim" },
   stdio: ["ignore", "pipe", "pipe"],
   detached: true,
 });
@@ -85,6 +85,14 @@ try {
   conferir("caixa vê a conta com serviço", caixa.json?.sessoes?.[0]?.conta?.total_centavos === 10780, caixa.texto);
   const fechar = await req("POST", "/api/equipe/bar-demo/acao", { acao: "fechar_conta", sessaoId, formaPagamento: "cartao" });
   conferir("caixa fecha a mesa", fechar.status === 200, fechar.texto);
+
+  const categoria = await req("POST", "/api/equipe/bar-demo/acao", { acao: "criar_categoria", nome: "Sobremesas" });
+  conferir("dono cria categoria", categoria.status === 200, categoria.texto);
+  const edicao = await req("POST", "/api/equipe/bar-demo/acao", {
+    acao: "editar_prato", pratoId: 4, categoriaId: categoria.json?.categoriaId, nome: "Pudim", precoCentavos: 1500,
+  });
+  conferir("dono edita prato", edicao.status === 200, edicao.texto);
+  conferir("cardápio mostra o prato editado", (await req("GET", "/m/demo-mesa-2")).texto.includes("Pudim"));
 
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
