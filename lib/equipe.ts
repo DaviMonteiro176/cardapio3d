@@ -177,7 +177,8 @@ export function lerCamposPrato(a: Record<string, unknown>) {
   const nome = String(a.nome ?? "").trim().slice(0, 80);
   if (!nome) throw new ErroDeNegocio("Dê um nome ao prato.");
   const preco = Number(a.precoCentavos);
-  if (!Number.isInteger(preco) || preco < 0 || preco > 10_000_000) throw new ErroDeNegocio("Preço inválido.");
+  // Até R$ 10.000 por prato: mais que isso é quase sempre erro de digitação.
+  if (!Number.isInteger(preco) || preco < 0 || preco > 1_000_000) throw new ErroDeNegocio("Preço inválido.");
   const vazio = (v: unknown) => v === undefined || v === null || v === "";
   const serve = vazio(a.serve) ? 1 : inteiroPositivo(a.serve, "Quantidade de pessoas");
   const diametro = vazio(a.diametroCm) ? null : inteiroPositivo(a.diametroCm, "Diâmetro");

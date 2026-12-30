@@ -2,6 +2,31 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 9h40 (rodada 8): foto plana em escala
+
+**O que foi feito**
+- Todo prato com foto JPG ou PNG e diâmetro cadastrado ganha "Ver na mesa", mesmo sem modelo 3D. O sistema monta
+  na hora um disco fino do tamanho real com a foto de cima estampada (`pratoComFoto` em `lib/glb.ts`, rota
+  `/api/modelos/foto/[prato].glb`). O cliente vê o aviso "Foto do prato no tamanho real".
+- O gerador de GLB agora embute imagens (textura com coordenadas UV), seguindo o glTF 2.0 sem extensões.
+- O endereço do 3D muda quando a foto ou o diâmetro mudam, para o celular não ficar com uma versão velha guardada.
+- O modelo enviado pelo dono continua tendo prioridade sobre a foto plana.
+
+**Revisão de código (área: pedidos)**
+- Preço até R$ 100.000 por prato, com 30 itens de 20 unidades, podia passar do limite de número inteiro do banco no
+  total da mesa. Limitei o preço a R$ 10.000 por prato (mais que isso é quase sempre erro de digitação) e passei o
+  total pago para BIGINT, com uma alteração que só roda se a coluna ainda for INTEGER.
+
+**Testes**
+- 67 testes passando (3 novos: UV da tampa, foto embutida e ligada à textura, escolha entre modelo do dono, foto
+  plana e nada; mais as verificações de preço máximo e do tipo BIGINT). Teste de fumaça com 2 verificações novas.
+
+**Ainda não verificado**
+- A aparência da foto plana num celular de verdade. Continua em "Precisa do Davi".
+
+**Próximo passo**
+- Adicionais por prato (ex.: bacon extra), ou vendas do dia no painel do dono.
+
 ## 30/12/2026, 6h40 (rodada 7): arquivar prato e apagar categoria
 
 **O que foi feito**

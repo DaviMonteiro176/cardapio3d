@@ -91,6 +91,16 @@ CREATE TABLE IF NOT EXISTS chamados (
   criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Total da mesa pode passar do limite de INTEGER em contas muito grandes.
+-- Só altera se ainda for INTEGER, para não travar a tabela a cada inicialização.
+DO $$
+BEGIN
+  IF (SELECT data_type FROM information_schema.columns
+       WHERE table_name = 'sessoes_mesa' AND column_name = 'total_pago_centavos') = 'integer' THEN
+    ALTER TABLE sessoes_mesa ALTER COLUMN total_pago_centavos TYPE BIGINT;
+  END IF;
+END $$;
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

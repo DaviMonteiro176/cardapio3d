@@ -14,7 +14,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade média
 
-- [ ] "Foto plana em escala": gerar um GLB de disco fino com a foto de cima e o diâmetro do prato, para todo prato ter "Ver na mesa". O gerador `lib/glb.ts` já faz o disco; falta a textura (imagem embutida no GLB e coordenadas UV).
 - [ ] Papéis da equipe (dono, garçom, cozinha, caixa) com PINs separados e telas limitadas a cada papel.
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
 - [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
@@ -25,6 +24,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
+- [ ] Foto plana também para foto em WebP (converter para JPG no envio, já que o glTF puro não aceita WebP).
+- [ ] Recortar a foto em círculo no painel do dono, para a foto plana não mostrar o fundo da mesa nas bordas.
 - [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
@@ -54,6 +55,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: "foto plana em escala": todo prato com foto (JPG ou PNG) e diâmetro ganha "Ver na mesa", com a foto num disco do tamanho real. Preço máximo de R$ 10.000 por prato e total da mesa em BIGINT.
 - 30/12/2026: arquivar e trazer de volta prato (sai do cardápio, mas o histórico dos pedidos fica), apagar categoria sem pratos ativos. Índices que faltavam no banco.
 - 30/12/2026: reordenar categorias e pratos (subir e descer). Limite de login por restaurante, além do limite por endereço. Cabeçalhos de segurança (sem abrir em quadro de outro site, nosniff, referrer, permissões).
 - 30/12/2026: aviso de mesa aberta sem pedido há 60 minutos, para o garçom e o caixa. Corrigido o bipe que parava depois de alguns pedidos.

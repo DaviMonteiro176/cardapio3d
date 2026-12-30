@@ -6,7 +6,8 @@ import { conferirModelo, lerArquivo, nomeLocal } from "@/lib/arquivos";
 import { buscarCardapio } from "@/lib/cardapio";
 import { criarBancoEmMemoria, type Db } from "@/lib/db";
 import { buscarRestaurantePorSlug, executarAcao, trocarModeloPrato } from "@/lib/equipe";
-import { cilindro, pratoDeExemplo } from "@/lib/glb";
+import { cilindro, pratoComFoto, pratoDeExemplo, tampaComTextura } from "@/lib/glb";
+import { ehFotoPlana, modeloVerNaMesa } from "@/lib/cardapio";
 import { semearDemo, SLUG_DEMO } from "@/lib/seed";
 
 type Gltf = {
@@ -75,6 +76,49 @@ describe("GLB gerado", () => {
   it("limita diâmetros absurdos", () => {
     const { json } = lerGlb(pratoDeExemplo(10000));
     expect(json.accessors[0].max![0]).toBeCloseTo(1, 4);
+  });
+});
+
+describe("foto plana em escala", () => {
+  const PNG_FALSO = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+  it("tampa com textura tem uma coordenada UV por vértice, entre 0 e 1", () => {
+    const t = tampaComTextura(0.1, 0.01, 16);
+    expect(t.uvs!.length / 2).toBe(t.posicoes.length / 3);
+    expect(Math.min(...t.uvs!)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...t.uvs!)).toBeLessThanOrEqual(1);
+  });
+
+  it("embute a foto no GLB e liga a textura ao disco", () => {
+    const lido = lerGlb(pratoComFoto(26, { bytes: PNG_FALSO, mime: "image/png" }));
+    const bin = lido.bin;
+    const json = lido.json as unknown as Omit<Gltf, "meshes"> & {
+      images: { bufferView: number; mimeType: string }[];
+      textures: { source: number; sampler: number }[];
+      materials: { pbrMetallicRoughness: { baseColorTexture?: { index: number } } }[];
+      meshes: { primitives: { attributes: Record<string, number> }[] }[];
+    };
+    expect(json.images).toEqual([{ bufferView: expect.any(Number), mimeType: "image/png" }]);
+    const view = json.bufferViews[json.images[0].bufferView];
+    expect(view.byteOffset % 4).toBe(0);
+    expect(bin.slice(view.byteOffset, view.byteOffset + view.byteLength)).toEqual(PNG_FALSO);
+    expect(json.textures).toEqual([{ sampler: 0, source: 0 }]);
+    const comTextura = json.meshes[0].primitives.filter((p) => p.attributes.TEXCOORD_0 !== undefined);
+    expect(comTextura).toHaveLength(1);
+    expect(json.materials.some((m) => m.pbrMetallicRoughness.baseColorTexture?.index === 0)).toBe(true);
+    expect(json.accessors[0].max![0]).toBeCloseTo(0.13, 4); // 26 cm de diâmetro
+  });
+
+  it("escolhe o modelo do dono, senão a foto plana, senão nada", () => {
+    const base = { id: 7, foto_url: "/api/arquivos/0123456789abcdef01234567.jpg", diametro_cm: 27, modelo_glb_url: null };
+    expect(modeloVerNaMesa(base)).toBe("/api/modelos/foto/7.glb?v=01234567-27");
+    expect(ehFotoPlana(base, modeloVerNaMesa(base))).toBe(true);
+    expect(modeloVerNaMesa({ ...base, modelo_glb_url: "/api/arquivos/x.glb" })).toBe("/api/arquivos/x.glb");
+    expect(modeloVerNaMesa({ ...base, diametro_cm: null })).toBeNull();
+    expect(modeloVerNaMesa({ ...base, foto_url: null })).toBeNull();
+    // WebP não entra no glTF sem extensão; foto de fora do sistema também não.
+    expect(modeloVerNaMesa({ ...base, foto_url: "/api/arquivos/0123456789abcdef01234567.webp" })).toBeNull();
+    expect(modeloVerNaMesa({ ...base, foto_url: "https://exemplo.com/foto.jpg" })).toBeNull();
   });
 });
 

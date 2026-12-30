@@ -133,6 +133,15 @@ try {
   const cabecalhos = await fetch(BASE + "/m/demo-mesa-1");
   conferir("páginas não abrem dentro de quadro de outro site", cabecalhos.headers.get("x-frame-options") === "DENY");
 
+  const formPlana = new FormData();
+  formPlana.append("pratoId", "2");
+  formPlana.append("foto", new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])], { type: "image/png" }), "pastel.png");
+  await fetch(BASE + "/api/equipe/bar-demo/foto", { method: "POST", body: formPlana, headers: { cookie } });
+  const plana = await fetch(BASE + "/api/modelos/foto/2.glb");
+  const bytesPlana = new Uint8Array(await plana.arrayBuffer());
+  conferir("foto plana em escala vira GLB", plana.status === 200 && new TextDecoder().decode(bytesPlana.slice(0, 4)) === "glTF");
+  conferir("prato sem foto não tem foto plana", (await fetch(BASE + "/api/modelos/foto/7.glb")).status === 404);
+
   const arquivar = await req("POST", "/api/equipe/bar-demo/acao", { acao: "arquivar_prato", pratoId: 9 });
   conferir("dono arquiva prato", arquivar.status === 200, arquivar.texto);
   conferir("prato arquivado some do cardápio", !(await req("GET", "/m/demo-mesa-2")).texto.includes("Cerveja 600 ml"));

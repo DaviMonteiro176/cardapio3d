@@ -58,3 +58,22 @@ export async function buscarCardapio(db: Db, restauranteId: number, soDisponivei
     .map((c) => ({ ...c, pratos: pratos.filter((p) => p.categoria_id === c.id) }))
     .filter((c) => !soDisponiveis || c.pratos.length > 0);
 }
+
+/**
+ * Endereço do 3D que o botão "Ver na mesa" abre:
+ * - o modelo enviado pelo dono, se houver;
+ * - senão, a "foto plana em escala", se o prato tiver foto JPG ou PNG e diâmetro;
+ * - senão, nenhum.
+ */
+export function modeloVerNaMesa(p: Pick<Prato, "id" | "foto_url" | "diametro_cm" | "modelo_glb_url">): string | null {
+  if (p.modelo_glb_url) return p.modelo_glb_url;
+  const foto = p.foto_url?.match(/^\/api\/arquivos\/([a-f0-9]{24})\.(jpg|png)$/);
+  if (!foto || !p.diametro_cm) return null;
+  // A versão muda quando a foto ou o diâmetro mudam, para o celular não usar um 3D antigo guardado.
+  return `/api/modelos/foto/${p.id}.glb?v=${foto[1].slice(0, 8)}-${p.diametro_cm}`;
+}
+
+/** Só a foto plana (sem modelo próprio): o cliente vê um aviso de que é uma foto em tamanho real. */
+export function ehFotoPlana(p: Pick<Prato, "modelo_glb_url">, url: string | null): boolean {
+  return url !== null && !p.modelo_glb_url;
+}

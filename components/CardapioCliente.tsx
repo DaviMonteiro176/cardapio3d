@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import type { Categoria, Prato } from "@/lib/cardapio";
+import { ehFotoPlana, modeloVerNaMesa, type Categoria, type Prato } from "@/lib/cardapio";
 import { formatarReais } from "@/lib/dinheiro";
 import { enviar } from "./cliente-api";
 
@@ -162,7 +162,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
                     <Tamanho prato={p} />
                     <span className="linha" style={{ marginTop: "auto" }}>
                       <span className="preco">{formatarReais(p.preco_centavos)}</span>
-                      {p.modelo_glb_url && <span className="selo destaque">Ver na mesa</span>}
+                      {modeloVerNaMesa(p) && <span className="selo destaque">Ver na mesa</span>}
                       {noCarrinho > 0 && <span className="selo ok">{noCarrinho} no pedido</span>}
                     </span>
                   </span>
@@ -186,9 +186,9 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       {aberto && (
         <div className="folha-fundo" onClick={() => setAberto(null)}>
           <div className="folha" role="dialog" aria-label={aberto.nome} onClick={(e) => e.stopPropagation()}>
-            {aberto.modelo_glb_url ? (
+            {modeloVerNaMesa(aberto) ? (
               <div style={{ position: "relative" }}>
-                <VerNaMesa nome={aberto.nome} glb={aberto.modelo_glb_url} usdz={aberto.modelo_usdz_url} />
+                <VerNaMesa nome={aberto.nome} glb={modeloVerNaMesa(aberto)!} usdz={aberto.modelo_usdz_url} />
               </div>
             ) : (
               <FotoPrato prato={aberto} grande />
@@ -200,8 +200,12 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
             <p>
               <Tamanho prato={aberto} />
             </p>
-            {aberto.modelo_glb_url && (
-              <p className="suave pequeno">Imagem ilustrativa em tamanho real. O prato servido pode variar um pouco.</p>
+            {modeloVerNaMesa(aberto) && (
+              <p className="suave pequeno">
+                {ehFotoPlana(aberto, modeloVerNaMesa(aberto))
+                  ? "Foto do prato no tamanho real, para você ter noção do tamanho na mesa."
+                  : "Imagem ilustrativa em tamanho real. O prato servido pode variar um pouco."}
+              </p>
             )}
             <div className="linha" style={{ alignItems: "center" }}>
               <span className="preco">{formatarReais(aberto.preco_centavos)}</span>

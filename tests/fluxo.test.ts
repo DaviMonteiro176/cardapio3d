@@ -313,6 +313,7 @@ describe("dono", () => {
     await expect(executarAcao(db, restauranteId, { ...base, nome: "  " })).rejects.toThrow(/nome/);
     await expect(executarAcao(db, restauranteId, { ...base, precoCentavos: -1 })).rejects.toThrow(/Preço/);
     await expect(executarAcao(db, restauranteId, { ...base, diametroCm: 500 })).rejects.toThrow(/Diâmetro/);
+    await expect(executarAcao(db, restauranteId, { ...base, precoCentavos: 1_000_001 })).rejects.toThrow(/Preço/);
     const [outro] = await db.query<{ id: number }>(
       "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
     );
@@ -407,6 +408,10 @@ describe("dono", () => {
     await db.exec(SCHEMA_SQL);
     await db.exec(SCHEMA_SQL);
     expect(await buscarCardapio(db, restauranteId)).toHaveLength(3);
+    const [tipo] = await db.query<{ data_type: string }>(
+      "SELECT data_type FROM information_schema.columns WHERE table_name = 'sessoes_mesa' AND column_name = 'total_pago_centavos'",
+    );
+    expect(tipo.data_type).toBe("bigint");
   });
 
   it("recusa ação desconhecida", async () => {
