@@ -449,8 +449,8 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
 }
 
 export async function buscarRestaurantePorSlug(db: Db, slug: string) {
-  const [r] = await db.query<{ id: number; nome: string; slug: string; pin_hash: string }>(
-    "SELECT id, nome, slug, pin_hash FROM restaurantes WHERE slug = $1",
+  const [r] = await db.query<{ id: number; nome: string; slug: string; pin_hash: string; taxa_servico: boolean }>(
+    "SELECT id, nome, slug, pin_hash, taxa_servico FROM restaurantes WHERE slug = $1",
     [slug],
   );
   if (!r) throw naoEncontrado("Restaurante");

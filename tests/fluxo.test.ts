@@ -88,6 +88,38 @@ describe("primeiro pedido de uma mesa vazia", () => {
   });
 });
 
+describe("pedido repetido e enxurrada", () => {
+  it("o mesmo pedido de novo em poucos segundos é barrado como clique duplo", async () => {
+    const r = await pedir("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 2]]);
+    await expect(pedir("demo-mesa-2", [["Cerveja 600 ml", 2], ["Tropeiro", 1]])).rejects.toMatchObject({ status: 409 });
+    // Outra pessoa ou outros itens passam.
+    await pedir("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 2]], "Bia");
+    await pedir("demo-mesa-2", [["Tropeiro", 1]]);
+    // Passado o prazo, o mesmo pedido vale de novo (pode ser outra rodada de cerveja).
+    await db.query("UPDATE pedidos SET criado_em = now() - interval '11 seconds' WHERE sessao_id = $1", [r.sessaoId]);
+    await pedir("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 2]]);
+  });
+
+  it("pedido recusado não conta como repetido", async () => {
+    const r = await pedir("demo-mesa-3", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "recusado" });
+    expect((await pedir("demo-mesa-3", [["Batata frita", 1]])).status).toBe("recebido");
+  });
+
+  it("garçom também não lança o mesmo pedido duas vezes seguidas", async () => {
+    const corpo = { acao: "lancar_pedido", mesa: 6, itens: [{ pratoId: pratos["Tropeiro"], quantidade: 1 }] };
+    await executarAcao(db, restauranteId, corpo);
+    await expect(executarAcao(db, restauranteId, corpo)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("mais de 8 pedidos por minuto na mesma mesa são barrados", async () => {
+    const nomes = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    for (const n of nomes) await pedir("demo-mesa-1", [["Suco de laranja", 1]], n);
+    await expect(pedir("demo-mesa-1", [["Suco de laranja", 1]], "I")).rejects.toMatchObject({ status: 429 });
+  });
+});
+
 describe("validação do pedido", () => {
   it("recusa pedido vazio, quantidade zero e quantidade alta", () => {
     expect(() => validarPedido({ itens: [] })).toThrow(ErroDeNegocio);

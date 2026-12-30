@@ -5,9 +5,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Limitar pedidos por mesa (por exemplo, no máximo 1 a cada 10 segundos) para evitar clique duplo e abuso.
 - [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
-- [ ] Na tela do garçom, abrir a mesa e ver o que ela já pediu e o total antes de lançar mais.
 - [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
 - [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
 - [ ] Botão para o garçom liberar a tela da cozinha para tocar som (o navegador só toca som depois de um toque na página).
@@ -29,6 +27,9 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: comparar com a semana anterior e exportar o dia em planilha (CSV).
 - [ ] Tempo de preparo contando a partir da aprovação da mesa, não do pedido, para não somar a espera do garçom.
 - [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
+- [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
+- [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
+- [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
 - [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
 - [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
@@ -57,6 +58,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: o mesmo pedido mandado de novo em 10 segundos é barrado como clique duplo (vale para cliente e garçom), e uma mesa não passa de 8 pedidos por minuto. O botão de enviar fica travado até a tela seguinte abrir. O garçom vê o que a mesa já pediu e o total antes de lançar mais.
 - 30/12/2026: vendas do dia no painel (total, mesas fechadas, ticket médio, por forma de pagamento, pratos mais pedidos, tempo médio de preparo). Corrigido pedido pronto de mesa já fechada que ficava preso nas telas da cozinha e do garçom.
 - 30/12/2026: "foto plana em escala": todo prato com foto (JPG ou PNG) e diâmetro ganha "Ver na mesa", com a foto num disco do tamanho real. Preço máximo de R$ 10.000 por prato e total da mesa em BIGINT.
 - 30/12/2026: arquivar e trazer de volta prato (sai do cardápio, mas o histórico dos pedidos fica), apagar categoria sem pratos ativos. Índices que faltavam no banco.

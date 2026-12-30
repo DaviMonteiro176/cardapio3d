@@ -14,6 +14,10 @@ export type ItemEntrada = { pratoId: number; quantidade: number; observacao?: st
 export type PedidoEntrada = { nomeCliente?: string; observacao?: string; itens: ItemEntrada[] };
 
 export const MAX_QUANTIDADE = 20;
+/** Pedido igual ao anterior da mesa dentro deste prazo é tratado como clique duplo. */
+export const SEGUNDOS_PEDIDO_REPETIDO = 10;
+/** Teto de pedidos por mesa em um minuto, contra abuso de quem fotografou o QR. */
+export const MAX_PEDIDOS_POR_MINUTO = 8;
 export const MAX_ITENS = 30;
 const MAX_TEXTO = 200;
 
@@ -94,6 +98,7 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       );
       sessao = { ...sessao, status: "aberta" };
     }
+    await conferirRepeticao(tx, sessao.id, entrada);
     const status: StatusPedido = sessao.status === "aberta" ? "recebido" : "aguardando_aprovacao";
 
     const [pedido] = await tx.query<{ id: number }>(
@@ -110,6 +115,46 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
     }
     return { pedidoId: pedido.id, sessaoId: sessao.id, status };
   });
+}
+
+function assinatura(itens: { prato_id: number; quantidade: number; observacao: string }[]): string {
+  return itens
+    .map((i) => `${i.prato_id}x${i.quantidade}:${i.observacao}`)
+    .sort()
+    .join("|");
+}
+
+/**
+ * Barra o clique duplo (o mesmo pedido de novo em poucos segundos) e uma enxurrada
+ * de pedidos na mesma mesa. Roda com a mesa travada, então dois toques ao mesmo
+ * tempo também caem aqui. O pedido recusado não conta.
+ */
+async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrada) {
+  const recentes = await tx.query<{ id: number; nome_cliente: string; observacao: string; repetido: boolean }>(
+    `SELECT id, nome_cliente, observacao, criado_em > now() - make_interval(secs => $2) AS repetido
+       FROM pedidos
+      WHERE sessao_id = $1 AND status <> 'recusado' AND criado_em > now() - interval '1 minute'`,
+    [sessaoId, SEGUNDOS_PEDIDO_REPETIDO],
+  );
+  if (recentes.length >= MAX_PEDIDOS_POR_MINUTO) {
+    throw new ErroDeNegocio("Muitos pedidos seguidos nesta mesa. Espere um minuto ou chame o garçom.", 429);
+  }
+  const candidatos = recentes.filter(
+    (p) => p.repetido && p.nome_cliente === (entrada.nomeCliente ?? "") && p.observacao === (entrada.observacao ?? ""),
+  );
+  if (candidatos.length === 0) return;
+  const itens = await tx.query<{ pedido_id: number; prato_id: number; quantidade: number; observacao: string }>(
+    "SELECT pedido_id, prato_id, quantidade, observacao FROM itens_pedido WHERE pedido_id = ANY($1::int[])",
+    [candidatos.map((p) => p.id)],
+  );
+  const novo = assinatura(
+    entrada.itens.map((i) => ({ prato_id: i.pratoId, quantidade: i.quantidade, observacao: i.observacao ?? "" })),
+  );
+  for (const p of candidatos) {
+    if (assinatura(itens.filter((i) => i.pedido_id === p.id)) === novo) {
+      throw new ErroDeNegocio("Esse pedido acabou de ser enviado. Confira os pedidos da mesa antes de mandar de novo.", 409);
+    }
+  }
 }
 
 export type ItemConta = { nome: string; quantidade: number; preco_centavos: number; total_centavos: number };

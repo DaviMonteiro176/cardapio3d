@@ -118,7 +118,8 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       router.push(`/m/${token}/pedido`);
     } catch (e) {
       setErro((e as Error).message);
-    } finally {
+      // Só libera o botão no erro: no acerto ele fica travado até a próxima tela abrir,
+      // senão um segundo toque durante a troca de tela mandava o pedido de novo.
       setEnviando(false);
     }
   }

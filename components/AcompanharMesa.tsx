@@ -130,12 +130,12 @@ export default function AcompanharMesa({ token }: { token: string }) {
               <span>{formatarReais(conta.total_centavos)}</span>
             </div>
             <div className="linha" style={{ alignItems: "center" }}>
-              <label htmlFor="pessoas">Dividir por</label>
+              <span id="rotulo-pessoas">Dividir por</span>
               <span className="quantidade">
                 <button aria-label="Menos uma pessoa" onClick={() => setPessoas((n) => Math.max(1, n - 1))}>
                   −
                 </button>
-                <strong id="pessoas">{pessoas}</strong>
+                <strong aria-labelledby="rotulo-pessoas" aria-live="polite">{pessoas}</strong>
                 <button aria-label="Mais uma pessoa" onClick={() => setPessoas((n) => Math.min(30, n + 1))}>
                   +
                 </button>

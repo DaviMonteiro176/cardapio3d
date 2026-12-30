@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 15h40 (rodada 10): pedido repetido e o que a mesa já pediu
+
+- Feito: `criarPedido` agora confere, com a mesa travada, se o mesmo pedido (mesmo nome, mesmos itens e observações) foi feito na sessão nos últimos 10 segundos e devolve 409. Pedido recusado não conta. Uma mesa não passa de 8 pedidos por minuto (429). Vale também para o garçom.
+- Feito: a tela de lançar pedido do garçom mostra os itens que a mesa já pediu e o total até agora, e avisa se a mesa ainda espera aprovação.
+- Revisão (telas do cliente): o botão "Enviar para a cozinha" voltava a ficar ativo antes de a tela seguinte abrir, e um segundo toque mandava o pedido de novo. Agora só volta no erro. No acompanhamento, o rótulo "Dividir por" apontava para um texto, não para um campo; virou rótulo acessível com leitura ao vivo do número.
+- Testes: 75 passando (4 novos), build e teste de fumaça ok.
+- Próximo: adicionais por prato (bacon extra) ou prender o foco na folha aberta.
+
 ## 30/12/2026, 12h40 (rodada 9): vendas do dia
 
 **O que foi feito**
