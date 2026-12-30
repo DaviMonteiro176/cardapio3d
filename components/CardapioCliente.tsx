@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ehFotoPlana, modeloVerNaMesa, type Categoria, type Prato } from "@/lib/cardapio";
 import { formatarReais } from "@/lib/dinheiro";
 import { enviar } from "./cliente-api";
+import Folha from "./Folha";
 
 const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
 
@@ -77,16 +78,6 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     if (!modoGarcom) setNome(localStorage.getItem("cardapio_nome") ?? "");
   }, [modoGarcom]);
 
-  // Esc fecha a folha aberta (detalhe do prato ou carrinho).
-  useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setAberto(null);
-      setVerCarrinho(false);
-    };
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, []);
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
   const total = itens.reduce((s, i) => s + precoUnitario(i) * i.quantidade, 0);
@@ -217,8 +208,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       )}
 
       {aberto && (
-        <div className="folha-fundo" onClick={() => setAberto(null)}>
-          <div className="folha" role="dialog" aria-label={aberto.nome} onClick={(e) => e.stopPropagation()}>
+        <Folha rotulo={aberto.nome} aoFechar={() => setAberto(null)}>
             {modeloVerNaMesa(aberto) ? (
               <div style={{ position: "relative" }}>
                 <VerNaMesa nome={aberto.nome} glb={modeloVerNaMesa(aberto)!} usdz={aberto.modelo_usdz_url} />
@@ -283,13 +273,11 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
             <button className="primario" style={{ width: "100%" }} onClick={() => setAberto(null)}>
               {carrinho.has(aberto.id) ? "Continuar escolhendo" : "Fechar"}
             </button>
-          </div>
-        </div>
+        </Folha>
       )}
 
       {verCarrinho && (
-        <div className="folha-fundo" onClick={() => setVerCarrinho(false)}>
-          <div className="folha" role="dialog" aria-label="Seu pedido" onClick={(e) => e.stopPropagation()}>
+        <Folha rotulo="Seu pedido" aoFechar={() => setVerCarrinho(false)}>
             <h2>Seu pedido</h2>
             <div className="lista">
               {itens.map((i) => (
@@ -331,8 +319,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
             >
               {enviando ? "Enviando…" : "Enviar para a cozinha"}
             </button>
-          </div>
-        </div>
+        </Folha>
       )}
     </main>
   );

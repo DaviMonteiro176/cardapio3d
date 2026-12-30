@@ -71,14 +71,29 @@ let contextoAudio: AudioContext | null = null;
  * Usa um único AudioContext: o navegador limita quantos podem existir, e criar
  * um por bipe fazia o som parar depois de alguns pedidos.
  */
-export function bipe() {
+/** Se o navegador já deixa tocar som nesta página (depois de um toque na tela). */
+export function somLiberado(): boolean {
+  return contextoAudio?.state === "running";
+}
+
+/** Cria ou retoma o contexto de som. Dentro de um toque na tela, isso libera o som da página. */
+export function liberarSom(): AudioContext | null {
   try {
     if (!contextoAudio) {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       contextoAudio = new Ctx();
     }
-    const ctx = contextoAudio;
-    if (ctx.state === "suspended") void ctx.resume();
+    if (contextoAudio.state === "suspended") void contextoAudio.resume();
+    return contextoAudio;
+  } catch {
+    return null;
+  }
+}
+
+export function bipe() {
+  try {
+    const ctx = liberarSom();
+    if (!ctx) throw new Error("sem som");
     const osc = ctx.createOscillator();
     const ganho = ctx.createGain();
     osc.frequency.value = 880;

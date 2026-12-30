@@ -6,9 +6,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 ## Prioridade alta
 
 - [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
-- [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
 - [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
-- [ ] Botão para o garçom liberar a tela da cozinha para tocar som (o navegador só toca som depois de um toque na página).
 
 ## Prioridade média
 
@@ -29,6 +27,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
+- [ ] Aviso visual piscando na tela da cozinha quando chega pedido e o som está desligado.
+- [ ] Manter a tela da cozinha acesa (Wake Lock) enquanto o painel está aberto.
 - [ ] Adicionais diferentes por unidade no carrinho (hoje os adicionais marcados valem para todas as unidades do mesmo prato).
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
 - [ ] Editar nome e preço de um adicional sem apagar e criar de novo; reordenar adicionais.
@@ -61,6 +61,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: folhas do cardápio (detalhe do prato e carrinho) acessíveis: o foco entra, o Tab não sai, Esc fecha e o foco volta ao botão que abriu. Botão "Ligar o som dos avisos" na cozinha e no garçom. Esquema do banco aplicado com trava, para várias instâncias subirem juntas.
 - 30/12/2026: adicionais por prato (ex.: cheddar e bacon) com preço: o dono cria, pausa e apaga; o cliente marca no detalhe do prato; o preço soma no item; a cozinha vê o adicional em destaque; o pedido guarda o nome e o preço da hora. Corpo JSON das rotas públicas com teto de 64 KB.
 - 30/12/2026: o mesmo pedido mandado de novo em 10 segundos é barrado como clique duplo (vale para cliente e garçom), e uma mesa não passa de 8 pedidos por minuto. O botão de enviar fica travado até a tela seguinte abrir. O garçom vê o que a mesa já pediu e o total antes de lançar mais.
 - 30/12/2026: vendas do dia no painel (total, mesas fechadas, ticket médio, por forma de pagamento, pratos mais pedidos, tempo médio de preparo). Corrigido pedido pronto de mesa já fechada que ficava preso nas telas da cozinha e do garçom.

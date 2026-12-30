@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 21h40 (rodada 12): foco nas folhas, som dos avisos e trava do esquema
+
+- Feito: componente `Folha` (detalhe do prato e carrinho) com `aria-modal`, foco que entra ao abrir, Tab preso dentro (função `proximoFoco`, testada), Esc fecha, rolagem do fundo travada e foco devolvido ao botão que abriu.
+- Feito: botão "Ligar o som dos avisos" nas telas da cozinha e do garçom. O navegador só toca som depois de um toque; o botão faz o toque, testa o bipe e vira "Som ligado". Qualquer toque na tela também libera, sem bipar. Se o navegador suspender o som, o botão volta.
+- Revisão (banco): o esquema rodava sem trava. Na Vercel, várias instâncias sobem juntas e dois `CREATE TABLE IF NOT EXISTS` ao mesmo tempo podem falhar no Postgres. Agora `aplicarEsquema` roda numa transação com `pg_advisory_xact_lock`, junto com a semente da demonstração.
+- Testes: 87 passando (3 novos), build e teste de fumaça ok.
+- Próximo: papéis da equipe com PINs separados, ou fila do bar separada da cozinha.
+
 ## 30/12/2026, 18h40 (rodada 11): adicionais por prato
 
 - Feito: tabela `adicionais` (por prato, com preço e "acabou/voltou") e coluna `itens_pedido.adicionais` com os nomes da hora do pedido. O preço do item já soma os adicionais, e a conta separa "Batata frita" de "Batata frita (+ Cheddar e bacon)".

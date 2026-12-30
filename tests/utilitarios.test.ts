@@ -133,3 +133,32 @@ describe("lerJson com teto de tamanho", async () => {
     await expect(lerJson(emPartes("{quebrado"))).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("Tab dentro da folha aberta", async () => {
+  const { proximoFoco } = await import("@/components/Folha");
+
+  it("anda para a frente e para trás, dando a volta nas pontas", () => {
+    expect(proximoFoco(3, 0, false)).toBe(1);
+    expect(proximoFoco(3, 2, false)).toBe(0);
+    expect(proximoFoco(3, 0, true)).toBe(2);
+    expect(proximoFoco(3, 1, true)).toBe(0);
+  });
+
+  it("do foco na própria folha vai para o primeiro (ou o último com Shift)", () => {
+    expect(proximoFoco(4, -1, false)).toBe(0);
+    expect(proximoFoco(4, -1, true)).toBe(3);
+    expect(proximoFoco(0, -1, false)).toBe(-1);
+  });
+});
+
+describe("esquema com trava", async () => {
+  const { aplicarEsquema, criarBancoEmMemoria } = await import("@/lib/db");
+
+  it("pode rodar de novo (e duas vezes ao mesmo tempo) sem erro e sem duplicar a demonstração", async () => {
+    const db = await criarBancoEmMemoria();
+    await Promise.all([aplicarEsquema(db, true), aplicarEsquema(db, true)]);
+    await aplicarEsquema(db, true);
+    expect(await db.query("SELECT id FROM restaurantes")).toHaveLength(1);
+    expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM adicionais"))[0].n).toBe(3);
+  });
+});

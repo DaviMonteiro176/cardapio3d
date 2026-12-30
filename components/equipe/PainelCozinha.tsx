@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { PedidoVisao } from "@/lib/pedidos";
 import { bipe, NOMES_STATUS, tempoDesde, useConsultaPeriodica } from "../cliente-api";
+import LigarSom from "./LigarSom";
 import { usarAcao } from "./usarAcao";
 
 type PedidoCozinha = PedidoVisao & { mesa: number; observacao: string };
@@ -33,6 +34,9 @@ export default function PainelCozinha({ slug }: { slug: string }) {
 
   return (
     <section>
+      <p>
+        <LigarSom />
+      </p>
       {semConexao && <p className="aviso">Sem conexão com o servidor. Os pedidos novos podem não aparecer até voltar.</p>}
       {(erro || erroAcao) && <p className="erro">{erro ?? erroAcao}</p>}
       <h2>Para preparar ({pedidos.length})</h2>

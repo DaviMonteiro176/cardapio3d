@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import type { PedidoVisao } from "@/lib/pedidos";
 import { mesaParada } from "@/lib/tempo";
 import { bipe, tempoDesde, useConsultaPeriodica } from "../cliente-api";
+import LigarSom from "./LigarSom";
 import { usarAcao } from "./usarAcao";
 
 type MesaGarcom = {
@@ -72,6 +73,9 @@ export default function PainelGarcom({ slug }: { slug: string }) {
   return (
     <div className="colunas">
       <section>
+        <p>
+          <LigarSom />
+        </p>
         {semConexao && <p className="aviso">Sem conexão. Tentando de novo…</p>}
         {erroAcao && <p className="erro">{erroAcao}</p>}
 

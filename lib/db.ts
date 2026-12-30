@@ -59,7 +59,7 @@ export async function criarBancoEmMemoria(): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = new PGlite();
   const db = dePglite(pg as unknown as PgliteLike);
-  await db.exec(SCHEMA_SQL);
+  await aplicarEsquema(db, false);
   return db;
 }
 
@@ -109,6 +109,22 @@ export function deveSemearDemo(env: Record<string, string | undefined>): boolean
   return env.NODE_ENV !== "production";
 }
 
+/** Número fixo da trava do esquema no Postgres (qualquer número serve, desde que seja sempre o mesmo). */
+const TRAVA_ESQUEMA = 727274;
+
+/**
+ * Aplica o esquema (e a demonstração, se pedida) numa transação com trava.
+ * Na Vercel, várias instâncias sobem juntas e rodam o esquema ao mesmo tempo;
+ * sem a trava, dois `CREATE TABLE IF NOT EXISTS` simultâneos podem falhar.
+ */
+export async function aplicarEsquema(db: Db, semear: boolean): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock($1)", [TRAVA_ESQUEMA]);
+    await tx.exec(SCHEMA_SQL);
+    if (semear) await semearDemo(tx);
+  });
+}
+
 const global = globalThis as unknown as { __cardapioDb?: Promise<Db> };
 
 /** Banco da aplicação (um só por processo). Aplica o esquema e semeia a demonstração. */
@@ -117,10 +133,7 @@ export function getDb(): Promise<Db> {
     global.__cardapioDb = (async () => {
       const url = process.env.DATABASE_URL;
       const db = url ? await criarBancoPostgres(url) : await criarBancoLocal();
-      await db.exec(SCHEMA_SQL);
-      if (deveSemearDemo(process.env)) {
-        await semearDemo(db);
-      }
+      await aplicarEsquema(db, deveSemearDemo(process.env));
       return db;
     })();
     global.__cardapioDb.catch(() => {
