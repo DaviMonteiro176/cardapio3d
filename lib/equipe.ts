@@ -34,6 +34,7 @@ export async function painelCozinha(db: Db, restauranteId: number) {
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.status IN ('recebido','preparando','pronto')
+        AND s.status IN ('aguardando_aprovacao','aberta')
       ORDER BY p.criado_em, p.id`,
     [restauranteId],
   );
@@ -72,6 +73,7 @@ export async function painelGarcom(db: Db, restauranteId: number) {
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.status IN ('aguardando_aprovacao','pronto')
+        AND s.status IN ('aguardando_aprovacao','aberta')
       ORDER BY p.criado_em`,
     [restauranteId],
   );
@@ -239,7 +241,12 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (!p) throw naoEncontrado("Pedido");
       if (!podeAvancar(p.status, para)) throw new ErroDeNegocio("Esse pedido não pode ir para esse estado.", 409);
-      await db.query("UPDATE pedidos SET status = $1, atualizado_em = now() WHERE id = $2", [para, p.id]);
+      await db.query(
+        `UPDATE pedidos SET status = $1, atualizado_em = now(),
+                pronto_em = CASE WHEN $1 = 'pronto' THEN now() ELSE pronto_em END
+          WHERE id = $2`,
+        [para, p.id],
+      );
       return { ok: true };
     }
     case "atender_chamado": {
@@ -485,4 +492,63 @@ export async function trocarModeloPrato(db: Db, restauranteId: number, pratoIdBr
   await db.query(`UPDATE pratos SET ${coluna} = $1 WHERE id = $2 AND restaurante_id = $3`, [url, pratoId, restauranteId]);
   await apagarArquivo(antes.url);
   return { ok: true, url };
+}
+
+/** Fuso usado para dizer a que dia uma venda pertence. (ROADMAP: fuso por restaurante.) */
+export const FUSO = "America/Sao_Paulo";
+
+export function hojeNoFuso(agora = new Date()): string {
+  // en-CA formata como AAAA-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+}
+
+/**
+ * Vendas de um dia (no fuso do restaurante): mesas fechadas, total, por forma de
+ * pagamento, pratos mais pedidos e tempo médio entre o pedido e o prato pronto.
+ */
+export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unknown) {
+  const data = typeof dataBruta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dataBruta) ? dataBruta : hojeNoFuso();
+  if (Number.isNaN(Date.parse(data))) throw new ErroDeNegocio("Data inválida.");
+
+  const porForma = await db.query<{ forma: string; mesas: number; total_centavos: number }>(
+    `SELECT s.forma_pagamento AS forma, COUNT(*)::int AS mesas, COALESCE(SUM(s.total_pago_centavos), 0)::float8 AS total_centavos
+       FROM sessoes_mesa s JOIN mesas m ON m.id = s.mesa_id
+      WHERE m.restaurante_id = $1 AND s.status = 'fechada'
+        AND (s.fechada_em AT TIME ZONE '${FUSO}')::date = $2::date
+      GROUP BY s.forma_pagamento
+      ORDER BY total_centavos DESC`,
+    [restauranteId, data],
+  );
+  const pratos = await db.query<{ nome: string; quantidade: number; total_centavos: number }>(
+    `SELECT i.nome, SUM(i.quantidade)::int AS quantidade, SUM(i.quantidade * i.preco_centavos)::float8 AS total_centavos
+       FROM itens_pedido i
+       JOIN pedidos p ON p.id = i.pedido_id
+       JOIN sessoes_mesa s ON s.id = p.sessao_id
+       JOIN mesas m ON m.id = s.mesa_id
+      WHERE m.restaurante_id = $1 AND p.status <> 'recusado' AND s.status <> 'recusada'
+        AND (p.criado_em AT TIME ZONE '${FUSO}')::date = $2::date
+      GROUP BY i.nome
+      ORDER BY quantidade DESC, i.nome
+      LIMIT 10`,
+    [restauranteId, data],
+  );
+  const [preparo] = await db.query<{ minutos: number | null; pedidos: number }>(
+    `SELECT AVG(EXTRACT(EPOCH FROM (p.pronto_em - p.criado_em)) / 60)::float8 AS minutos, COUNT(*)::int AS pedidos
+       FROM pedidos p JOIN sessoes_mesa s ON s.id = p.sessao_id JOIN mesas m ON m.id = s.mesa_id
+      WHERE m.restaurante_id = $1 AND p.pronto_em IS NOT NULL
+        AND (p.criado_em AT TIME ZONE '${FUSO}')::date = $2::date`,
+    [restauranteId, data],
+  );
+  const total = porForma.reduce((t, f) => t + Number(f.total_centavos), 0);
+  const mesas = porForma.reduce((t, f) => t + f.mesas, 0);
+  return {
+    data,
+    total_centavos: total,
+    mesas_fechadas: mesas,
+    ticket_medio_centavos: mesas > 0 ? Math.round(total / mesas) : 0,
+    por_forma: porForma.map((f) => ({ ...f, total_centavos: Number(f.total_centavos) })),
+    pratos: pratos.map((p) => ({ ...p, total_centavos: Number(p.total_centavos) })),
+    preparo_medio_minutos: preparo?.minutos === null || preparo?.minutos === undefined ? null : Math.round(Number(preparo.minutos)),
+    pedidos_com_preparo: preparo?.pedidos ?? 0,
+  };
 }

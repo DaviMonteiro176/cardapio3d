@@ -9,6 +9,7 @@ const LINKS = [
   ["caixa", "Caixa"],
   ["cardapio", "Cardápio"],
   ["mesas", "Mesas"],
+  ["vendas", "Vendas"],
 ] as const;
 
 export default function NavEquipe({ slug, nome }: { slug: string; nome: string }) {

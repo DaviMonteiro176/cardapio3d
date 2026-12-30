@@ -3,7 +3,16 @@ import { criarBancoEmMemoria, type Db } from "@/lib/db";
 import { semearDemo, SLUG_DEMO } from "@/lib/seed";
 import { buscarCardapio, buscarMesa } from "@/lib/cardapio";
 import { chamar, criarPedido, situacaoDaMesa, validarPedido } from "@/lib/pedidos";
-import { buscarRestaurantePorSlug, executarAcao, painelCaixa, painelCozinha, painelGarcom, podeAvancar } from "@/lib/equipe";
+import {
+  buscarRestaurantePorSlug,
+  executarAcao,
+  hojeNoFuso,
+  painelCaixa,
+  painelCozinha,
+  painelGarcom,
+  podeAvancar,
+  vendasDoDia,
+} from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
 import { deveSemearDemo } from "@/lib/db";
 import { mesaParada } from "@/lib/tempo";
@@ -425,5 +434,57 @@ describe("demonstração em produção", () => {
     expect(deveSemearDemo({ NODE_ENV: "production" })).toBe(false);
     expect(deveSemearDemo({ NODE_ENV: "production", SEMEAR_DEMO: "sim" })).toBe(true);
     expect(deveSemearDemo({ NODE_ENV: "development", SEMEAR_DEMO: "nao" })).toBe(false);
+  });
+});
+
+describe("vendas do dia", () => {
+  async function abrirEFechar(token: string, itens: [string, number][], forma: string) {
+    const r = await pedir(token, itens);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "pronto" });
+    await executarAcao(db, restauranteId, { acao: "fechar_conta", sessaoId: r.sessaoId, formaPagamento: forma });
+    return r;
+  }
+
+  it("soma o dia por forma de pagamento, com ticket médio e pratos mais pedidos", async () => {
+    await abrirEFechar("demo-mesa-1", [["Tropeiro", 2]], "pix"); // 98,00 + 9,80 = 107,80
+    await abrirEFechar("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 3]], "cartao"); // 97,00 + 9,70 = 106,70
+    const r = await pedir("demo-mesa-3", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "recusar_mesa", sessaoId: r.sessaoId });
+
+    const v = await vendasDoDia(db, restauranteId, hojeNoFuso());
+    expect(v.total_centavos).toBe(21450);
+    expect(v.mesas_fechadas).toBe(2);
+    expect(v.ticket_medio_centavos).toBe(10725);
+    expect(v.por_forma).toEqual([
+      { forma: "pix", mesas: 1, total_centavos: 10780 },
+      { forma: "cartao", mesas: 1, total_centavos: 10670 },
+    ]);
+    // Empate de quantidade sai em ordem alfabética.
+    expect(v.pratos.map((p) => [p.nome, p.quantidade])).toEqual([["Cerveja 600 ml", 3], ["Tropeiro", 3]]);
+    expect(v.pratos.map((p) => p.nome)).not.toContain("Batata frita"); // mesa recusada não conta
+    expect(v.preparo_medio_minutos).toBe(0);
+    expect(v.pedidos_com_preparo).toBe(2);
+  });
+
+  it("outro dia vem vazio, e outro restaurante não vê as vendas", async () => {
+    await abrirEFechar("demo-mesa-1", [["Tropeiro", 1]], "dinheiro");
+    const ontem = await vendasDoDia(db, restauranteId, "2020-01-01");
+    expect(ontem).toMatchObject({ total_centavos: 0, mesas_fechadas: 0, ticket_medio_centavos: 0, preparo_medio_minutos: null });
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    expect((await vendasDoDia(db, outro.id, hojeNoFuso())).total_centavos).toBe(0);
+  });
+
+  it("data inválida usa o dia de hoje", async () => {
+    expect((await vendasDoDia(db, restauranteId, "ontem")).data).toBe(hojeNoFuso());
+    expect(hojeNoFuso(new Date("2026-12-31T02:00:00Z"))).toBe("2026-12-30"); // 23h em São Paulo
+  });
+
+  it("pedido pronto de mesa já fechada sai das telas da cozinha e do garçom", async () => {
+    await abrirEFechar("demo-mesa-4", [["Tropeiro", 1]], "pix");
+    expect((await painelGarcom(db, restauranteId)).prontos).toHaveLength(0);
+    expect((await painelCozinha(db, restauranteId)).pedidos).toHaveLength(0);
   });
 });

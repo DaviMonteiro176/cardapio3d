@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS itens_pedido (
   observacao      TEXT NOT NULL DEFAULT ''
 );
 
+-- Hora em que a cozinha marcou o pedido como pronto (para o tempo médio de preparo).
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pronto_em TIMESTAMPTZ;
+
 -- Prato arquivado sai do cardápio e do painel, mas fica no banco para o histórico e pode voltar.
 ALTER TABLE pratos ADD COLUMN IF NOT EXISTS arquivado BOOLEAN NOT NULL DEFAULT FALSE;
 

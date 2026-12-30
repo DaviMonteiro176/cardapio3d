@@ -146,7 +146,10 @@ try {
   conferir("dono arquiva prato", arquivar.status === 200, arquivar.texto);
   conferir("prato arquivado some do cardápio", !(await req("GET", "/m/demo-mesa-2")).texto.includes("Cerveja 600 ml"));
 
-  for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
+  const vendas = await req("GET", "/api/equipe/bar-demo/painel?visao=vendas");
+  conferir("vendas do dia somam a mesa fechada", vendas.json?.total_centavos === 10780 && vendas.json?.mesas_fechadas === 1, vendas.texto);
+
+  for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas", "/vendas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
   }
   const mesas = await req("GET", "/equipe/bar-demo/mesas");

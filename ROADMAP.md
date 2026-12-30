@@ -19,13 +19,15 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
 - [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
 - [ ] Adicionais por prato (ex.: bacon extra) com preço.
-- [ ] Vendas do dia no painel do dono: total, por forma de pagamento, pratos mais pedidos, tempo médio de preparo.
 - [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
 - [ ] Foto plana também para foto em WebP (converter para JPG no envio, já que o glTF puro não aceita WebP).
 - [ ] Recortar a foto em círculo no painel do dono, para a foto plana não mostrar o fundo da mesa nas bordas.
+- [ ] Vendas: dia operacional que vira às 5h (bar que fecha de madrugada) e fuso por restaurante.
+- [ ] Vendas: comparar com a semana anterior e exportar o dia em planilha (CSV).
+- [ ] Tempo de preparo contando a partir da aprovação da mesa, não do pedido, para não somar a espera do garçom.
 - [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
@@ -55,6 +57,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: vendas do dia no painel (total, mesas fechadas, ticket médio, por forma de pagamento, pratos mais pedidos, tempo médio de preparo). Corrigido pedido pronto de mesa já fechada que ficava preso nas telas da cozinha e do garçom.
 - 30/12/2026: "foto plana em escala": todo prato com foto (JPG ou PNG) e diâmetro ganha "Ver na mesa", com a foto num disco do tamanho real. Preço máximo de R$ 10.000 por prato e total da mesa em BIGINT.
 - 30/12/2026: arquivar e trazer de volta prato (sai do cardápio, mas o histórico dos pedidos fica), apagar categoria sem pratos ativos. Índices que faltavam no banco.
 - 30/12/2026: reordenar categorias e pratos (subir e descer). Limite de login por restaurante, além do limite por endereço. Cabeçalhos de segurança (sem abrir em quadro de outro site, nosniff, referrer, permissões).

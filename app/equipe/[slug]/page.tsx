@@ -14,6 +14,7 @@ const AREAS = [
   { href: "caixa", nome: "Caixa", texto: "Contas abertas e fechamento das mesas." },
   { href: "cardapio", nome: "Cardápio", texto: "Pratos, preços e o que acabou." },
   { href: "mesas", nome: "Mesas e QR codes", texto: "Cadastrar mesas e imprimir os QR codes." },
+  { href: "vendas", nome: "Vendas do dia", texto: "Total, formas de pagamento, pratos mais pedidos e tempo de preparo." },
 ];
 
 export default async function PainelEquipe({ params }: { params: Promise<{ slug: string }> }) {

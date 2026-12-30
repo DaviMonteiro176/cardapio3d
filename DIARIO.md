@@ -2,6 +2,25 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 12h40 (rodada 9): vendas do dia
+
+**O que foi feito**
+- Tela "Vendas" na área da equipe: total recebido, mesas fechadas, ticket médio por mesa, total por forma de
+  pagamento, os 10 pratos mais pedidos e o tempo médio até o prato ficar pronto. Dá para escolher outro dia.
+- O dia é contado no fuso de São Paulo. Coluna nova `pedidos.pronto_em`, gravada quando a cozinha marca "pronto".
+
+**Revisão de código (área: equipe)**
+- Achei um erro: se o caixa fechava a mesa com um pedido ainda "pronto" (o garçom não tinha marcado como entregue),
+  esse pedido ficava para sempre nas telas da cozinha e do garçom. Agora as duas telas só mostram pedidos de mesas
+  abertas ou esperando aprovação.
+
+**Testes**
+- 71 testes passando (4 novos: soma do dia por forma de pagamento com mesa recusada fora, outro dia e outro
+  restaurante vazios, data inválida e fuso, pedido pronto de mesa fechada). Teste de fumaça com 2 verificações novas.
+
+**Próximo passo**
+- Adicionais por prato (ex.: bacon extra).
+
 ## 30/12/2026, 9h40 (rodada 8): foto plana em escala
 
 **O que foi feito**
