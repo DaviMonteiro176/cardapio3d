@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { criarBancoEmMemoria, type Db } from "@/lib/db";
+import { semearDemo, SLUG_DEMO } from "@/lib/seed";
+import { buscarCardapio, type Prato } from "@/lib/cardapio";
+import { calcularConta, criarPedido, situacaoDaMesa } from "@/lib/pedidos";
+import { buscarRestaurantePorSlug, executarAcao, painelCozinha } from "@/lib/equipe";
+
+let db: Db;
+let restauranteId: number;
+let pratos: Record<string, Prato>;
+
+beforeEach(async () => {
+  db = await criarBancoEmMemoria();
+  await semearDemo(db);
+  restauranteId = (await buscarRestaurantePorSlug(db, SLUG_DEMO)).id;
+  const cardapio = await buscarCardapio(db, restauranteId);
+  pratos = Object.fromEntries(cardapio.flatMap((c) => c.pratos).map((p) => [p.nome, p]));
+});
+
+function adicional(prato: string, nome: string) {
+  return pratos[prato].adicionais.find((a) => a.nome === nome)!.id;
+}
+
+describe("adicionais por prato", () => {
+  it("a demonstração traz adicionais na batata e no filé", () => {
+    expect(pratos["Batata frita"].adicionais.map((a) => a.nome)).toEqual(["Cheddar e bacon", "Maionese da casa"]);
+    expect(pratos["Filé à parmegiana"].adicionais).toHaveLength(1);
+    expect(pratos["Tropeiro"].adicionais).toEqual([]);
+  });
+
+  it("o preço do item soma os adicionais e a conta separa batata com e sem extra", async () => {
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const maionese = adicional("Batata frita", "Maionese da casa");
+    const r = await criarPedido(db, "demo-mesa-1", {
+      nomeCliente: "Ana",
+      itens: [
+        { pratoId: pratos["Batata frita"].id, quantidade: 2, adicionais: [maionese, bacon, bacon] },
+        { pratoId: pratos["Batata frita"].id, quantidade: 1 },
+      ],
+    });
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const conta = await calcularConta(db, r.sessaoId, false);
+    expect(conta.itens).toEqual([
+      { nome: "Batata frita", quantidade: 1, preco_centavos: 3200, total_centavos: 3200 },
+      { nome: "Batata frita (+ Cheddar e bacon, Maionese da casa)", quantidade: 2, preco_centavos: 4400, total_centavos: 8800 },
+    ]);
+    const cozinha = await painelCozinha(db, restauranteId);
+    expect(cozinha.pedidos[0].itens[0].adicionais).toBe("Cheddar e bacon, Maionese da casa");
+    const situacao = await situacaoDaMesa(db, "demo-mesa-1");
+    expect(situacao.pedidos[0].itens.map((i) => i.adicionais)).toEqual(["Cheddar e bacon, Maionese da casa", ""]);
+  });
+
+  it("recusa adicional de outro prato, inexistente ou pausado", async () => {
+    const ovo = adicional("Filé à parmegiana", "Ovo frito");
+    const batata = pratos["Batata frita"].id;
+    await expect(
+      criarPedido(db, "demo-mesa-2", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [ovo] }] }),
+    ).rejects.toThrow(/não existe mais/);
+    await expect(
+      criarPedido(db, "demo-mesa-2", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [99999] }] }),
+    ).rejects.toThrow(/não existe mais/);
+    await expect(
+      criarPedido(db, "demo-mesa-2", { itens: [{ pratoId: batata, quantidade: 1, adicionais: ["x"] }] }),
+    ).rejects.toThrow(/inválidos/);
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    await executarAcao(db, restauranteId, { acao: "alternar_adicional", adicionalId: bacon });
+    await expect(
+      criarPedido(db, "demo-mesa-2", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [bacon] }] }),
+    ).rejects.toThrow(/acabou/);
+    // Adicional pausado some do cardápio do cliente, mas continua no painel do dono.
+    const cliente = (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).find((p) => p.id === batata)!;
+    expect(cliente.adicionais.map((a) => a.nome)).toEqual(["Maionese da casa"]);
+    const dono = (await buscarCardapio(db, restauranteId, false)).flatMap((c) => c.pratos).find((p) => p.id === batata)!;
+    expect(dono.adicionais).toHaveLength(2);
+  });
+
+  it("dono cria e apaga adicional; pedido antigo guarda o nome e o preço", async () => {
+    const tropeiro = pratos["Tropeiro"].id;
+    const criado = (await executarAcao(db, restauranteId, {
+      acao: "criar_adicional",
+      pratoId: tropeiro,
+      nome: "  Torresmo extra  ",
+      precoCentavos: 700,
+    })) as { adicionalId: number };
+    const r = await criarPedido(db, "demo-mesa-3", {
+      itens: [{ pratoId: tropeiro, quantidade: 1, adicionais: [criado.adicionalId] }],
+    });
+    await executarAcao(db, restauranteId, { acao: "apagar_adicional", adicionalId: criado.adicionalId });
+    const conta = await calcularConta(db, r.sessaoId, false);
+    expect(conta.itens[0].nome).toBe("Tropeiro (+ Torresmo extra)");
+    expect(conta.subtotal_centavos).toBe(pratos["Tropeiro"].preco_centavos + 700);
+  });
+
+  it("dono não mexe em adicional de outro restaurante e preço tem limite", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    await expect(executarAcao(db, outro.id, { acao: "apagar_adicional", adicionalId: bacon })).rejects.toMatchObject({ status: 404 });
+    await expect(executarAcao(db, outro.id, { acao: "alternar_adicional", adicionalId: bacon })).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, outro.id, { acao: "criar_adicional", pratoId: pratos["Tropeiro"].id, nome: "X", precoCentavos: 100 }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "criar_adicional", pratoId: pratos["Tropeiro"].id, nome: "X", precoCentavos: 100_001 }),
+    ).rejects.toThrow(/inválido/);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "criar_adicional", pratoId: pratos["Tropeiro"].id, nome: " ", precoCentavos: 100 }),
+    ).rejects.toThrow(/nome/);
+  });
+
+  it("o mesmo prato com adicionais diferentes não conta como pedido repetido", async () => {
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const batata = pratos["Batata frita"].id;
+    await criarPedido(db, "demo-mesa-4", { itens: [{ pratoId: batata, quantidade: 1 }] });
+    await criarPedido(db, "demo-mesa-4", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [bacon] }] });
+    await expect(
+      criarPedido(db, "demo-mesa-4", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [bacon] }] }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+});

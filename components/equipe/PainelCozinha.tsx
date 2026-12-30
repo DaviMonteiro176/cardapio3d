@@ -52,6 +52,7 @@ export default function PainelCozinha({ slug }: { slug: string }) {
               {p.itens.map((i, n) => (
                 <li key={n} style={{ fontSize: "1.05rem" }}>
                   <strong>{i.quantidade}×</strong> {i.nome}
+                  {i.adicionais && <div className="pequeno"><strong>+ {i.adicionais}</strong></div>}
                   {i.observacao && <div className="erro pequeno">{i.observacao}</div>}
                 </li>
               ))}

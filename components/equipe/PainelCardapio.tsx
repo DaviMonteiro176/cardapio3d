@@ -147,6 +147,87 @@ function Setas({
   );
 }
 
+/** Adicionais de um prato (ex.: bacon extra): criar, pausar e apagar. */
+function Adicionais({
+  prato,
+  ocupado,
+  agir,
+}: {
+  prato: Prato;
+  ocupado: boolean;
+  agir: (corpo: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const [nome, setNome] = useState("");
+  const [preco, setPreco] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  async function criar(e: React.FormEvent) {
+    e.preventDefault();
+    const centavos = lerPreco(preco);
+    if (centavos === null) {
+      setAviso("Preço inválido. Use, por exemplo, 4,50.");
+      return;
+    }
+    setAviso(null);
+    if ((await agir({ acao: "criar_adicional", pratoId: prato.id, nome, precoCentavos: centavos })) !== null) {
+      setNome("");
+      setPreco("");
+    }
+  }
+
+  return (
+    <details className="pequeno" style={{ marginTop: 8 }}>
+      <summary>Adicionais ({prato.adicionais.length})</summary>
+      <ul style={{ paddingLeft: 18 }}>
+        {prato.adicionais.map((a) => (
+          <li key={a.id} style={{ opacity: a.disponivel ? 1 : 0.6 }}>
+            {a.nome} · + {formatarReais(a.preco_centavos)}
+            {!a.disponivel && " · pausado"}{" "}
+            <button type="button" disabled={ocupado} onClick={() => agir({ acao: "alternar_adicional", adicionalId: a.id })}>
+              {a.disponivel ? "Acabou" : "Voltou"}
+            </button>{" "}
+            <button
+              type="button"
+              className="perigo"
+              disabled={ocupado}
+              onClick={() => {
+                if (confirm(`Apagar o adicional ${a.nome}? Os pedidos já feitos não mudam.`)) {
+                  agir({ acao: "apagar_adicional", adicionalId: a.id });
+                }
+              }}
+            >
+              Apagar
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={criar} className="linha" style={{ gap: 6, flexWrap: "wrap" }}>
+        <input
+          aria-label={`Nome do adicional de ${prato.nome}`}
+          placeholder="Ex.: Bacon extra"
+          maxLength={60}
+          required
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+        />
+        <input
+          aria-label="Preço do adicional"
+          placeholder="4,50"
+          inputMode="decimal"
+          required
+          style={{ maxWidth: 90 }}
+          value={preco}
+          onChange={(e) => setPreco(e.target.value)}
+        />
+        <button type="submit" disabled={ocupado}>
+          Adicionar
+        </button>
+      </form>
+      {aviso && <p className="erro">{aviso}</p>}
+    </details>
+  );
+}
+
 export default function PainelCardapio({ slug }: { slug: string }) {
   const { dados, erro, atualizar } = useConsultaPeriodica<{ categorias: Categoria[] }>(`/api/equipe/${slug}/painel?visao=dono`, 15000);
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
@@ -210,7 +291,8 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                     />
                   </div>
                 ) : (
-                  <div key={p.id} className="cartao linha" style={{ alignItems: "center", opacity: p.disponivel ? 1 : 0.6 }}>
+                  <div key={p.id} className="cartao" style={{ opacity: p.disponivel ? 1 : 0.6 }}>
+                  <div className="linha" style={{ alignItems: "center" }}>
                     <span>
                       <strong>{p.nome}</strong> · {formatarReais(p.preco_centavos)}
                       <br />
@@ -266,6 +348,8 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                         {p.disponivel ? "Acabou" : "Voltou"}
                       </button>
                     </span>
+                  </div>
+                  <Adicionais prato={p} ocupado={ocupado} agir={agir} />
                   </div>
                 ),
               )}

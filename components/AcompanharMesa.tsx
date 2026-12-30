@@ -93,6 +93,7 @@ export default function AcompanharMesa({ token }: { token: string }) {
                   {p.itens.map((i, n) => (
                     <li key={n}>
                       {i.quantidade}× {i.nome}
+                      {i.adicionais && <span className="pequeno"> + {i.adicionais}</span>}
                       {i.observacao && <span className="suave pequeno"> · {i.observacao}</span>}
                     </li>
                   ))}

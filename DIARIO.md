@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 18h40 (rodada 11): adicionais por prato
+
+- Feito: tabela `adicionais` (por prato, com preço e "acabou/voltou") e coluna `itens_pedido.adicionais` com os nomes da hora do pedido. O preço do item já soma os adicionais, e a conta separa "Batata frita" de "Batata frita (+ Cheddar e bacon)".
+- Feito: o pedido confere que cada adicional é do mesmo prato, existe e está disponível. Ações do dono `criar_adicional`, `alternar_adicional` e `apagar_adicional`, sempre conferindo o restaurante. Até 10 adicionais por prato, até R$ 1.000 cada.
+- Feito: no cardápio do cliente, caixas de marcar no detalhe do prato (marcar num prato fora do pedido já põe uma unidade). Carrinho, acompanhamento e cozinha mostram os adicionais. Painel do dono ganhou "Adicionais" em cada prato. A demonstração tem adicionais na batata e no filé.
+- Revisão (segurança): `lerJson` lia o corpo inteiro das rotas públicas da mesa, sem teto. Agora conta os bytes enquanto lê e para em 64 KB (413), mesmo sem Content-Length.
+- Testes: 84 passando (9 novos), build e teste de fumaça ok.
+- Próximo: prender o foco na folha aberta (acessibilidade) ou papéis da equipe.
+
 ## 30/12/2026, 15h40 (rodada 10): pedido repetido e o que a mesa já pediu
 
 - Feito: `criarPedido` agora confere, com a mesa travada, se o mesmo pedido (mesmo nome, mesmos itens e observações) foi feito na sessão nos últimos 10 segundos e devolve 409. Pedido recusado não conta. Uma mesa não passa de 8 pedidos por minuto (429). Vale também para o garçom.

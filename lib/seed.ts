@@ -17,13 +17,15 @@ type PratoSemente = {
   diametro?: number;
   /** Usa o prato 3D de exemplo, no diâmetro do prato, para testar o "Ver na mesa". */
   exemplo3d?: boolean;
+  adicionais?: [string, number][];
 };
 
 const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
   {
     categoria: "Petiscos",
     pratos: [
-      { nome: "Batata frita", descricao: "Porção crocante com sal e alecrim.", preco: 3200, serve: 2, diametro: 24, exemplo3d: true },
+      { nome: "Batata frita", descricao: "Porção crocante com sal e alecrim.", preco: 3200, serve: 2, diametro: 24, exemplo3d: true,
+        adicionais: [["Cheddar e bacon", 900], ["Maionese da casa", 300]] },
       { nome: "Pastel de angu", descricao: "Seis unidades, recheio de carne.", preco: 2800, serve: 2, diametro: 26 },
       { nome: "Bolinho de feijoada", descricao: "Oito unidades com couve crocante.", preco: 3400, serve: 3, diametro: 26 },
     ],
@@ -33,7 +35,8 @@ const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
     pratos: [
       { nome: "Tropeiro", descricao: "Feijão tropeiro, torresmo, ovo e couve.", preco: 4900, serve: 1, diametro: 27 },
       { nome: "Frango com quiabo", descricao: "Com angu e arroz.", preco: 4600, serve: 1, diametro: 27 },
-      { nome: "Filé à parmegiana", descricao: "Com arroz e fritas.", preco: 8900, serve: 2, diametro: 32, exemplo3d: true },
+      { nome: "Filé à parmegiana", descricao: "Com arroz e fritas.", preco: 8900, serve: 2, diametro: 32, exemplo3d: true,
+        adicionais: [["Ovo frito", 400]] },
     ],
   },
   {
@@ -66,9 +69,9 @@ export async function semearDemo(db: Db): Promise<void> {
       );
       let ordem = 0;
       for (const p of bloco.pratos) {
-        await tx.query(
+        const [prato] = await tx.query<{ id: number }>(
           `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, modelo_glb_url, ordem)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
           [
             r.id,
             c.id,
@@ -81,6 +84,14 @@ export async function semearDemo(db: Db): Promise<void> {
             ordem++,
           ],
         );
+        for (const [i, [nome, preco]] of (p.adicionais ?? []).entries()) {
+          await tx.query("INSERT INTO adicionais (prato_id, nome, preco_centavos, ordem) VALUES ($1, $2, $3, $4)", [
+            prato.id,
+            nome,
+            preco,
+            i,
+          ]);
+        }
       }
     }
   });

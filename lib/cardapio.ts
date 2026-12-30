@@ -11,6 +11,8 @@ export type Mesa = {
   taxa_servico: boolean;
 };
 
+export type Adicional = { id: number; prato_id: number; nome: string; preco_centavos: number; disponivel: boolean };
+
 export type Prato = {
   id: number;
   categoria_id: number;
@@ -24,6 +26,7 @@ export type Prato = {
   modelo_usdz_url: string | null;
   disponivel: boolean;
   arquivado: boolean;
+  adicionais: Adicional[];
 };
 
 export type Categoria = { id: number; nome: string; pratos: Prato[] };
@@ -46,7 +49,7 @@ export async function buscarCardapio(db: Db, restauranteId: number, soDisponivei
     "SELECT id, nome FROM categorias WHERE restaurante_id = $1 ORDER BY ordem, id",
     [restauranteId],
   );
-  const pratos = await db.query<Prato>(
+  const pratos = await db.query<Omit<Prato, "adicionais"> & { adicionais?: Adicional[] }>(
     `SELECT id, categoria_id, nome, descricao, preco_centavos, foto_url, serve, diametro_cm,
             modelo_glb_url, modelo_usdz_url, disponivel, arquivado
        FROM pratos
@@ -54,8 +57,16 @@ export async function buscarCardapio(db: Db, restauranteId: number, soDisponivei
       ORDER BY ordem, id`,
     [restauranteId],
   );
+  const adicionais = await db.query<Adicional>(
+    `SELECT a.id, a.prato_id, a.nome, a.preco_centavos, a.disponivel
+       FROM adicionais a JOIN pratos p ON p.id = a.prato_id
+      WHERE p.restaurante_id = $1 ${soDisponiveis ? "AND a.disponivel" : ""}
+      ORDER BY a.ordem, a.id`,
+    [restauranteId],
+  );
+  const completos: Prato[] = pratos.map((p) => ({ ...p, adicionais: adicionais.filter((a) => a.prato_id === p.id) }));
   return categorias
-    .map((c) => ({ ...c, pratos: pratos.filter((p) => p.categoria_id === c.id) }))
+    .map((c) => ({ ...c, pratos: completos.filter((p) => p.categoria_id === c.id) }))
     .filter((c) => !soDisponiveis || c.pratos.length > 0);
 }
 

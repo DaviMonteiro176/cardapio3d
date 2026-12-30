@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
-import { anexarItens, calcularConta, criarPedido, type StatusPedido } from "./pedidos";
+import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type StatusPedido } from "./pedidos";
 import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
@@ -295,6 +295,46 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (linhas.length === 0) throw naoEncontrado("Prato");
       return { ok: true, disponivel: linhas[0].disponivel };
+    }
+    case "criar_adicional": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const nome = String(a.nome ?? "").trim().slice(0, 60);
+      if (!nome) throw new ErroDeNegocio("Dê um nome ao adicional.");
+      const preco = Number(a.precoCentavos);
+      // Até R$ 1.000 por adicional: mais que isso é quase sempre erro de digitação.
+      if (!Number.isInteger(preco) || preco < 0 || preco > 100_000) throw new ErroDeNegocio("Preço do adicional inválido.");
+      const [prato] = await db.query<{ id: number }>(
+        "SELECT id FROM pratos WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      if (!prato) throw naoEncontrado("Prato");
+      const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM adicionais WHERE prato_id = $1", [pratoId]);
+      if (n >= MAX_ADICIONAIS) throw new ErroDeNegocio(`Um prato pode ter até ${MAX_ADICIONAIS} adicionais.`);
+      const [novo] = await db.query<{ id: number }>(
+        "INSERT INTO adicionais (prato_id, nome, preco_centavos, ordem) VALUES ($1, $2, $3, $4) RETURNING id",
+        [pratoId, nome, preco, n],
+      );
+      return { ok: true, adicionalId: novo.id };
+    }
+    case "alternar_adicional":
+    case "apagar_adicional": {
+      const adicionalId = inteiroPositivo(a.adicionalId, "Adicional");
+      // Só mexe em adicional de prato deste restaurante. Apagar não afeta pedidos antigos,
+      // que guardam o nome e o preço de quando foram feitos.
+      const linhas =
+        a.acao === "apagar_adicional"
+          ? await db.query<{ id: number }>(
+              `DELETE FROM adicionais a USING pratos p
+                WHERE a.id = $1 AND p.id = a.prato_id AND p.restaurante_id = $2 RETURNING a.id`,
+              [adicionalId, restauranteId],
+            )
+          : await db.query<{ id: number; disponivel: boolean }>(
+              `UPDATE adicionais a SET disponivel = NOT a.disponivel FROM pratos p
+                WHERE a.id = $1 AND p.id = a.prato_id AND p.restaurante_id = $2 RETURNING a.id, a.disponivel`,
+              [adicionalId, restauranteId],
+            );
+      if (linhas.length === 0) throw naoEncontrado("Adicional");
+      return { ok: true, ...linhas[0] };
     }
     case "criar_prato": {
       const dados = lerCamposPrato(a);

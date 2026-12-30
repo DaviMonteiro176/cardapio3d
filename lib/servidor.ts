@@ -36,9 +36,40 @@ export async function exigirEquipe(slug: string) {
   return r;
 }
 
-export async function lerJson(req: Request): Promise<unknown> {
+/** Teto do corpo JSON. Um pedido grande (30 itens com observação) fica bem abaixo disso. */
+export const MAX_CORPO_JSON = 64 * 1024;
+
+/**
+ * Lê o corpo JSON com teto de tamanho. As rotas da mesa são públicas, então não dá
+ * para confiar no Content-Length (pode faltar, num envio em partes): conta os bytes
+ * enquanto lê e para no teto.
+ */
+export async function lerJson(req: Request, limite = MAX_CORPO_JSON): Promise<unknown> {
+  const declarado = Number(req.headers.get("content-length") ?? 0);
+  if (declarado > limite) throw new ErroDeNegocio("Requisição grande demais.", 413);
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  if (req.body) {
+    const leitor = req.body.getReader();
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limite) {
+        await leitor.cancel().catch(() => {});
+        throw new ErroDeNegocio("Requisição grande demais.", 413);
+      }
+      partes.push(value);
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let pos = 0;
+  for (const p of partes) {
+    bytes.set(p, pos);
+    pos += p.byteLength;
+  }
   try {
-    return await req.json();
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw new ErroDeNegocio("Corpo da requisição inválido.");
   }

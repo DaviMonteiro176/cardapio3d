@@ -16,7 +16,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
 - [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
 - [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
-- [ ] Adicionais por prato (ex.: bacon extra) com preço.
 - [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
@@ -30,6 +29,10 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
+- [ ] Adicionais diferentes por unidade no carrinho (hoje os adicionais marcados valem para todas as unidades do mesmo prato).
+- [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
+- [ ] Editar nome e preço de um adicional sem apagar e criar de novo; reordenar adicionais.
+- [ ] Vendas: adicionais mais pedidos e quanto rendem no dia.
 - [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
 - [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
@@ -58,6 +61,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: adicionais por prato (ex.: cheddar e bacon) com preço: o dono cria, pausa e apaga; o cliente marca no detalhe do prato; o preço soma no item; a cozinha vê o adicional em destaque; o pedido guarda o nome e o preço da hora. Corpo JSON das rotas públicas com teto de 64 KB.
 - 30/12/2026: o mesmo pedido mandado de novo em 10 segundos é barrado como clique duplo (vale para cliente e garçom), e uma mesa não passa de 8 pedidos por minuto. O botão de enviar fica travado até a tela seguinte abrir. O garçom vê o que a mesa já pediu e o total antes de lançar mais.
 - 30/12/2026: vendas do dia no painel (total, mesas fechadas, ticket médio, por forma de pagamento, pratos mais pedidos, tempo médio de preparo). Corrigido pedido pronto de mesa já fechada que ficava preso nas telas da cozinha e do garçom.
 - 30/12/2026: "foto plana em escala": todo prato com foto (JPG ou PNG) e diâmetro ganha "Ver na mesa", com a foto num disco do tamanho real. Preço máximo de R$ 10.000 por prato e total da mesa em BIGINT.

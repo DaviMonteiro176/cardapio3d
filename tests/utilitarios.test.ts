@@ -103,3 +103,33 @@ describe("limite de tentativas de login", () => {
     expect(loginBloqueado("r4", "3.3.3.3", agora)).toBe(false);
   });
 });
+
+describe("lerJson com teto de tamanho", async () => {
+  const { lerJson } = await import("@/lib/servidor");
+
+  function emPartes(texto: string): Request {
+    // Sem Content-Length: o corpo chega em pedaços, como num envio em partes.
+    const bytes = new TextEncoder().encode(texto);
+    const corpo = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 1000) c.enqueue(bytes.slice(i, i + 1000));
+        c.close();
+      },
+    });
+    return new Request("http://x/", { method: "POST", body: corpo, duplex: "half" } as RequestInit);
+  }
+
+  it("lê um JSON normal", async () => {
+    expect(await lerJson(emPartes('{"a":1}'))).toEqual({ a: 1 });
+  });
+
+  it("recusa corpo grande mesmo sem Content-Length", async () => {
+    await expect(lerJson(emPartes(JSON.stringify({ x: "a".repeat(70_000) })))).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("recusa Content-Length acima do teto e JSON quebrado", async () => {
+    const grande = new Request("http://x/", { method: "POST", body: "{}", headers: { "content-length": "999999" } });
+    await expect(lerJson(grande)).rejects.toMatchObject({ status: 413 });
+    await expect(lerJson(emPartes("{quebrado"))).rejects.toMatchObject({ status: 400 });
+  });
+});

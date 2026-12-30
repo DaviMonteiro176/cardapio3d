@@ -104,6 +104,21 @@ BEGIN
   END IF;
 END $$;
 
+-- Adicionais de um prato (ex.: bacon extra). O preço soma ao do prato.
+CREATE TABLE IF NOT EXISTS adicionais (
+  id              SERIAL PRIMARY KEY,
+  prato_id        INTEGER NOT NULL REFERENCES pratos(id) ON DELETE CASCADE,
+  nome            TEXT NOT NULL,
+  preco_centavos  INTEGER NOT NULL CHECK (preco_centavos >= 0),
+  disponivel      BOOLEAN NOT NULL DEFAULT TRUE,
+  ordem           INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS adicionais_por_prato ON adicionais (prato_id);
+
+-- Nomes dos adicionais escolhidos, guardados no item como estavam na hora do pedido.
+-- O preço do item (preco_centavos) já inclui os adicionais.
+ALTER TABLE itens_pedido ADD COLUMN IF NOT EXISTS adicionais TEXT NOT NULL DEFAULT '';
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

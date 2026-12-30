@@ -10,7 +10,21 @@ import { enviar } from "./cliente-api";
 
 const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
 
-type ItemCarrinho = { prato: Prato; quantidade: number; observacao: string };
+type ItemCarrinho = { prato: Prato; quantidade: number; observacao: string; adicionais: number[] };
+
+/** Preço de uma unidade com os adicionais marcados. */
+function precoUnitario(i: ItemCarrinho): number {
+  return i.prato.adicionais
+    .filter((a) => i.adicionais.includes(a.id))
+    .reduce((t, a) => t + a.preco_centavos, i.prato.preco_centavos);
+}
+
+function nomesAdicionais(i: ItemCarrinho): string {
+  return i.prato.adicionais
+    .filter((a) => i.adicionais.includes(a.id))
+    .map((a) => a.nome)
+    .join(", ");
+}
 
 type Props = {
   token: string;
@@ -75,16 +89,29 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   }, []);
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
-  const total = itens.reduce((s, i) => s + i.prato.preco_centavos * i.quantidade, 0);
+  const total = itens.reduce((s, i) => s + precoUnitario(i) * i.quantidade, 0);
   const qtdTotal = itens.reduce((s, i) => s + i.quantidade, 0);
 
   function mudar(prato: Prato, delta: number) {
     setCarrinho((atual) => {
       const novo = new Map(atual);
-      const item = novo.get(prato.id) ?? { prato, quantidade: 0, observacao: "" };
+      const item = novo.get(prato.id) ?? { prato, quantidade: 0, observacao: "", adicionais: [] };
       const quantidade = Math.min(20, item.quantidade + delta);
       if (quantidade <= 0) novo.delete(prato.id);
       else novo.set(prato.id, { ...item, quantidade });
+      return novo;
+    });
+  }
+
+  /** Marca ou desmarca um adicional. Marcar num prato fora do pedido já põe uma unidade. */
+  function alternarAdicional(prato: Prato, adicionalId: number) {
+    setCarrinho((atual) => {
+      const novo = new Map(atual);
+      const item = novo.get(prato.id) ?? { prato, quantidade: 1, observacao: "", adicionais: [] };
+      const adicionais = item.adicionais.includes(adicionalId)
+        ? item.adicionais.filter((id) => id !== adicionalId)
+        : [...item.adicionais, adicionalId];
+      novo.set(prato.id, { ...item, adicionais });
       return novo;
     });
   }
@@ -104,7 +131,12 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     try {
       const corpo = {
         nomeCliente: nome,
-        itens: itens.map((i) => ({ pratoId: i.prato.id, quantidade: i.quantidade, observacao: i.observacao })),
+        itens: itens.map((i) => ({
+          pratoId: i.prato.id,
+          quantidade: i.quantidade,
+          observacao: i.observacao,
+          adicionais: i.adicionais,
+        })),
       };
       if (modoGarcom) {
         await enviar(`/api/equipe/${modoGarcom.slug}/acao`, { acao: "lancar_pedido", mesa, ...corpo });
@@ -220,6 +252,24 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
                 </button>
               </span>
             </div>
+            {aberto.adicionais.length > 0 && (
+              <fieldset className="adicionais">
+                <legend className="pequeno suave">Adicionais (valem para todas as unidades deste prato)</legend>
+                {aberto.adicionais.map((a) => (
+                  <label key={a.id} className="linha">
+                    <span>
+                      <input
+                        type="checkbox"
+                        checked={carrinho.get(aberto.id)?.adicionais.includes(a.id) ?? false}
+                        onChange={() => alternarAdicional(aberto, a.id)}
+                      />{" "}
+                      {a.nome}
+                    </span>
+                    <span className="suave">+ {formatarReais(a.preco_centavos)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {carrinho.has(aberto.id) && (
               <p>
                 <input
@@ -246,9 +296,10 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
                 <div key={i.prato.id} className="linha" style={{ alignItems: "center" }}>
                   <span>
                     <strong>{i.prato.nome}</strong>
+                    {nomesAdicionais(i) && <span className="pequeno"> + {nomesAdicionais(i)}</span>}
                     {i.observacao && <span className="suave pequeno"> · {i.observacao}</span>}
                     <br />
-                    <span className="suave pequeno">{formatarReais(i.prato.preco_centavos * i.quantidade)}</span>
+                    <span className="suave pequeno">{formatarReais(precoUnitario(i) * i.quantidade)}</span>
                   </span>
                   <span className="quantidade">
                     <button aria-label={`Tirar um ${i.prato.nome}`} onClick={() => mudar(i.prato, -1)}>

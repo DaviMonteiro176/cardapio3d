@@ -10,7 +10,7 @@ import { taxaServico } from "./dinheiro";
 export type StatusPedido = "aguardando_aprovacao" | "recebido" | "preparando" | "pronto" | "entregue" | "recusado";
 export type StatusSessao = "aguardando_aprovacao" | "aberta" | "fechada" | "recusada";
 
-export type ItemEntrada = { pratoId: number; quantidade: number; observacao?: string };
+export type ItemEntrada = { pratoId: number; quantidade: number; observacao?: string; adicionais?: number[] };
 export type PedidoEntrada = { nomeCliente?: string; observacao?: string; itens: ItemEntrada[] };
 
 export const MAX_QUANTIDADE = 20;
@@ -19,6 +19,7 @@ export const SEGUNDOS_PEDIDO_REPETIDO = 10;
 /** Teto de pedidos por mesa em um minuto, contra abuso de quem fotografou o QR. */
 export const MAX_PEDIDOS_POR_MINUTO = 8;
 export const MAX_ITENS = 30;
+export const MAX_ADICIONAIS = 10;
 const MAX_TEXTO = 200;
 
 type SessaoAtiva = { id: number; status: StatusSessao };
@@ -49,7 +50,11 @@ export function validarPedido(entrada: unknown): PedidoEntrada {
     if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAX_QUANTIDADE) {
       throw new ErroDeNegocio(`A quantidade deve ser de 1 a ${MAX_QUANTIDADE}.`);
     }
-    return { pratoId, quantidade, observacao: limparTexto(item.observacao) };
+    const brutos = item.adicionais ?? [];
+    if (!Array.isArray(brutos) || brutos.length > MAX_ADICIONAIS) throw new ErroDeNegocio("Adicionais inválidos.");
+    const adicionais = [...new Set(brutos.map(Number))];
+    if (adicionais.some((a) => !Number.isInteger(a) || a <= 0)) throw new ErroDeNegocio("Adicionais inválidos.");
+    return { pratoId, quantidade, observacao: limparTexto(item.observacao), adicionais: adicionais.sort((a, b) => a - b) };
   });
   return { nomeCliente: limparTexto(e.nomeCliente).slice(0, 40), observacao: limparTexto(e.observacao), itens };
 }
@@ -80,6 +85,32 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       if (!p.disponivel) throw new ErroDeNegocio(`${p.nome} acabou. Tire do carrinho para continuar.`);
     }
 
+    // Adicionais: precisam ser do mesmo prato e estar disponíveis. O preço do item já os inclui.
+    const idsAdicionais = [...new Set(entrada.itens.flatMap((i) => i.adicionais ?? []))];
+    const extras = idsAdicionais.length
+      ? await tx.query<{ id: number; prato_id: number; nome: string; preco_centavos: number; disponivel: boolean }>(
+          "SELECT id, prato_id, nome, preco_centavos, disponivel FROM adicionais WHERE id = ANY($1::int[]) ORDER BY ordem, id",
+          [idsAdicionais],
+        )
+      : [];
+    const linhas: LinhaItem[] = entrada.itens.map((item) => {
+      const p = porId.get(item.pratoId)!;
+      const escolhidos = extras.filter((x) => (item.adicionais ?? []).includes(x.id));
+      if (escolhidos.length !== (item.adicionais ?? []).length || escolhidos.some((x) => x.prato_id !== p.id)) {
+        throw new ErroDeNegocio(`Um adicional de ${p.nome} não existe mais. Abra o prato de novo.`);
+      }
+      const acabou = escolhidos.find((x) => !x.disponivel);
+      if (acabou) throw new ErroDeNegocio(`${acabou.nome} acabou. Tire o adicional de ${p.nome} para continuar.`);
+      return {
+        prato_id: p.id,
+        nome: p.nome,
+        quantidade: item.quantidade,
+        observacao: item.observacao ?? "",
+        adicionais: escolhidos.map((x) => x.nome).join(", "),
+        preco_centavos: p.preco_centavos + escolhidos.reduce((t, x) => t + x.preco_centavos, 0),
+      };
+    });
+
     let sessao = await sessaoAtiva(tx, mesa.id);
     if (!sessao) {
       // O garçom está na mesa: o pedido dele já abre a mesa aprovada.
@@ -98,28 +129,36 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       );
       sessao = { ...sessao, status: "aberta" };
     }
-    await conferirRepeticao(tx, sessao.id, entrada);
+    await conferirRepeticao(tx, sessao.id, entrada, linhas);
     const status: StatusPedido = sessao.status === "aberta" ? "recebido" : "aguardando_aprovacao";
 
     const [pedido] = await tx.query<{ id: number }>(
       "INSERT INTO pedidos (sessao_id, nome_cliente, observacao, status) VALUES ($1, $2, $3, $4) RETURNING id",
       [sessao.id, entrada.nomeCliente ?? "", entrada.observacao ?? "", status],
     );
-    for (const item of entrada.itens) {
-      const p = porId.get(item.pratoId)!;
+    for (const l of linhas) {
       await tx.query(
-        `INSERT INTO itens_pedido (pedido_id, prato_id, nome, preco_centavos, quantidade, observacao)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [pedido.id, p.id, p.nome, p.preco_centavos, item.quantidade, item.observacao ?? ""],
+        `INSERT INTO itens_pedido (pedido_id, prato_id, nome, preco_centavos, quantidade, observacao, adicionais)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [pedido.id, l.prato_id, l.nome, l.preco_centavos, l.quantidade, l.observacao, l.adicionais],
       );
     }
     return { pedidoId: pedido.id, sessaoId: sessao.id, status };
   });
 }
 
-function assinatura(itens: { prato_id: number; quantidade: number; observacao: string }[]): string {
+type LinhaItem = {
+  prato_id: number;
+  nome: string;
+  quantidade: number;
+  observacao: string;
+  adicionais: string;
+  preco_centavos: number;
+};
+
+function assinatura(itens: Pick<LinhaItem, "prato_id" | "quantidade" | "observacao" | "adicionais">[]): string {
   return itens
-    .map((i) => `${i.prato_id}x${i.quantidade}:${i.observacao}`)
+    .map((i) => `${i.prato_id}x${i.quantidade}:${i.observacao}+${i.adicionais}`)
     .sort()
     .join("|");
 }
@@ -129,7 +168,7 @@ function assinatura(itens: { prato_id: number; quantidade: number; observacao: s
  * de pedidos na mesma mesa. Roda com a mesa travada, então dois toques ao mesmo
  * tempo também caem aqui. O pedido recusado não conta.
  */
-async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrada) {
+async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrada, linhas: LinhaItem[]) {
   const recentes = await tx.query<{ id: number; nome_cliente: string; observacao: string; repetido: boolean }>(
     `SELECT id, nome_cliente, observacao, criado_em > now() - make_interval(secs => $2) AS repetido
        FROM pedidos
@@ -143,13 +182,11 @@ async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrad
     (p) => p.repetido && p.nome_cliente === (entrada.nomeCliente ?? "") && p.observacao === (entrada.observacao ?? ""),
   );
   if (candidatos.length === 0) return;
-  const itens = await tx.query<{ pedido_id: number; prato_id: number; quantidade: number; observacao: string }>(
-    "SELECT pedido_id, prato_id, quantidade, observacao FROM itens_pedido WHERE pedido_id = ANY($1::int[])",
+  const itens = await tx.query<{ pedido_id: number; prato_id: number; quantidade: number; observacao: string; adicionais: string }>(
+    "SELECT pedido_id, prato_id, quantidade, observacao, adicionais FROM itens_pedido WHERE pedido_id = ANY($1::int[])",
     [candidatos.map((p) => p.id)],
   );
-  const novo = assinatura(
-    entrada.itens.map((i) => ({ prato_id: i.pratoId, quantidade: i.quantidade, observacao: i.observacao ?? "" })),
-  );
+  const novo = assinatura(linhas);
   for (const p of candidatos) {
     if (assinatura(itens.filter((i) => i.pedido_id === p.id)) === novo) {
       throw new ErroDeNegocio("Esse pedido acabou de ser enviado. Confira os pedidos da mesa antes de mandar de novo.", 409);
@@ -168,15 +205,19 @@ export type Conta = {
 
 /** Soma os itens da sessão, sem pedidos recusados, agrupando o mesmo prato pelo mesmo preço. */
 export async function calcularConta(db: Db, sessaoId: number, comTaxa: boolean): Promise<Conta> {
-  const linhas = await db.query<{ nome: string; preco_centavos: number; quantidade: number }>(
-    `SELECT i.nome, i.preco_centavos, SUM(i.quantidade)::int AS quantidade
+  const linhas = await db.query<{ nome: string; adicionais: string; preco_centavos: number; quantidade: number }>(
+    `SELECT i.nome, i.adicionais, i.preco_centavos, SUM(i.quantidade)::int AS quantidade
        FROM itens_pedido i JOIN pedidos p ON p.id = i.pedido_id
       WHERE p.sessao_id = $1 AND p.status <> 'recusado'
-      GROUP BY i.nome, i.preco_centavos
-      ORDER BY i.nome`,
+      GROUP BY i.nome, i.adicionais, i.preco_centavos
+      ORDER BY i.nome, i.adicionais`,
     [sessaoId],
   );
-  const itens = linhas.map((l) => ({ ...l, total_centavos: l.preco_centavos * l.quantidade }));
+  const itens = linhas.map(({ adicionais, ...l }) => ({
+    ...l,
+    nome: adicionais ? `${l.nome} (+ ${adicionais})` : l.nome,
+    total_centavos: l.preco_centavos * l.quantidade,
+  }));
   const subtotal = itens.reduce((s, i) => s + i.total_centavos, 0);
   const taxa = comTaxa ? taxaServico(subtotal) : 0;
   return { itens, subtotal_centavos: subtotal, taxa_servico_centavos: taxa, total_centavos: subtotal + taxa };
@@ -187,7 +228,7 @@ export type PedidoVisao = {
   nome_cliente: string;
   status: StatusPedido;
   criado_em: string;
-  itens: { nome: string; quantidade: number; observacao: string }[];
+  itens: { nome: string; quantidade: number; observacao: string; adicionais: string }[];
 };
 
 export async function pedidosDaSessao(db: Db, sessaoId: number): Promise<PedidoVisao[]> {
@@ -203,13 +244,15 @@ export async function anexarItens<T extends { id: number }>(
   pedidos: T[],
 ): Promise<(T & { itens: PedidoVisao["itens"] })[]> {
   if (pedidos.length === 0) return [];
-  const itens = await db.query<{ pedido_id: number; nome: string; quantidade: number; observacao: string }>(
-    "SELECT pedido_id, nome, quantidade, observacao FROM itens_pedido WHERE pedido_id = ANY($1::int[]) ORDER BY id",
+  const itens = await db.query<{ pedido_id: number; nome: string; quantidade: number; observacao: string; adicionais: string }>(
+    "SELECT pedido_id, nome, quantidade, observacao, adicionais FROM itens_pedido WHERE pedido_id = ANY($1::int[]) ORDER BY id",
     [pedidos.map((p) => p.id)],
   );
   return pedidos.map((p) => ({
     ...p,
-    itens: itens.filter((i) => i.pedido_id === p.id).map(({ nome, quantidade, observacao }) => ({ nome, quantidade, observacao })),
+    itens: itens
+      .filter((i) => i.pedido_id === p.id)
+      .map(({ nome, quantidade, observacao, adicionais }) => ({ nome, quantidade, observacao, adicionais })),
   }));
 }
 
