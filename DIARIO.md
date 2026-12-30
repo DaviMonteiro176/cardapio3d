@@ -2,6 +2,26 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 0h40 (rodada 5): aviso de mesa parada
+
+**O que foi feito**
+- Mesa aberta sem pedido novo há 60 minutos aparece em amarelo no mapa do garçom, com "Sem pedido há 1h05", e ganha
+  um aviso na lista: passar na mesa para ver se precisam de algo ou se já querem a conta. No caixa, a mesa mostra
+  o mesmo selo. Mesa que já pediu a conta não entra no aviso.
+- Regra em `lib/tempo.ts` (`mesaParada`), usada pelas duas telas. Os painéis agora trazem a hora do último pedido.
+
+**Revisão de código (área: telas da equipe)**
+- O bipe da cozinha e do garçom criava um AudioContext novo a cada aviso. O Chrome limita quantos podem existir,
+  então o som parava depois de alguns pedidos. Agora há um só, reaproveitado. Ficou uma ideia no ROADMAP: um botão
+  para liberar o som, porque o navegador só toca som depois de um toque na página.
+
+**Testes**
+- 55 testes passando (4 novos: limite de 60 minutos, mesa que pediu a conta, minutos nunca negativos, painéis com a
+  hora do último pedido e o aviso sumindo depois de um pedido novo). Teste de fumaça passando.
+
+**Próximo passo**
+- Reordenar categorias e pratos, ou apagar categoria vazia e arquivar prato.
+
 ## 29/12/2026, 21h40 (rodada 4): garçom lança pedido
 
 **O que foi feito**

@@ -47,8 +47,10 @@ export async function painelGarcom(db: Db, restauranteId: number) {
     token: string;
     sessao_id: number | null;
     sessao_status: string | null;
+    ultimo_pedido_em: string | null;
   }>(
-    `SELECT m.id, m.numero, m.token, s.id AS sessao_id, s.status AS sessao_status
+    `SELECT m.id, m.numero, m.token, s.id AS sessao_id, s.status AS sessao_status,
+            (SELECT MAX(p.criado_em) FROM pedidos p WHERE p.sessao_id = s.id) AS ultimo_pedido_em
        FROM mesas m
        LEFT JOIN sessoes_mesa s ON s.mesa_id = m.id AND s.status IN ('aguardando_aprovacao','aberta')
       WHERE m.restaurante_id = $1
@@ -86,8 +88,16 @@ export async function painelGarcom(db: Db, restauranteId: number) {
 }
 
 export async function painelCaixa(db: Db, restauranteId: number) {
-  const sessoes = await db.query<{ id: number; mesa: number; taxa_servico: boolean; aberta_em: string; pediu_conta: boolean }>(
+  const sessoes = await db.query<{
+    id: number;
+    mesa: number;
+    taxa_servico: boolean;
+    aberta_em: string;
+    pediu_conta: boolean;
+    ultimo_pedido_em: string | null;
+  }>(
     `SELECT s.id, m.numero AS mesa, r.taxa_servico, s.aberta_em,
+            (SELECT MAX(p.criado_em) FROM pedidos p WHERE p.sessao_id = s.id) AS ultimo_pedido_em,
             EXISTS (SELECT 1 FROM chamados c WHERE c.sessao_id = s.id AND c.tipo = 'conta' AND c.status = 'aberto') AS pediu_conta
        FROM sessoes_mesa s
        JOIN mesas m ON m.id = s.mesa_id

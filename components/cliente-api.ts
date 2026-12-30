@@ -64,11 +64,21 @@ export function tempoDesde(iso: string, agora = Date.now()): string {
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 }
 
-/** Bipe curto com a Web Audio API (sem arquivo de som). */
+let contextoAudio: AudioContext | null = null;
+
+/**
+ * Bipe curto com a Web Audio API (sem arquivo de som).
+ * Usa um único AudioContext: o navegador limita quantos podem existir, e criar
+ * um por bipe fazia o som parar depois de alguns pedidos.
+ */
 export function bipe() {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
+    if (!contextoAudio) {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      contextoAudio = new Ctx();
+    }
+    const ctx = contextoAudio;
+    if (ctx.state === "suspended") void ctx.resume();
     const osc = ctx.createOscillator();
     const ganho = ctx.createGain();
     osc.frequency.value = 880;
@@ -76,9 +86,17 @@ export function bipe() {
     osc.connect(ganho).connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.25);
-    navigator.vibrate?.(200);
+    osc.onended = () => {
+      osc.disconnect();
+      ganho.disconnect();
+    };
   } catch {
     // Sem som disponível; a tela ainda mostra o aviso.
+  }
+  try {
+    navigator.vibrate?.(200);
+  } catch {
+    // Sem vibração.
   }
 }
 

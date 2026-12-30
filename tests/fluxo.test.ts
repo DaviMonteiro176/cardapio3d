@@ -6,6 +6,7 @@ import { chamar, criarPedido, situacaoDaMesa, validarPedido } from "@/lib/pedido
 import { buscarRestaurantePorSlug, executarAcao, painelCaixa, painelCozinha, painelGarcom, podeAvancar } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
 import { deveSemearDemo } from "@/lib/db";
+import { mesaParada } from "@/lib/tempo";
 
 let db: Db;
 let restauranteId: number;
@@ -166,6 +167,20 @@ describe("cozinha e garçom", () => {
     const corpo = { acao: "lancar_pedido", mesa: 1, itens: [{ pratoId: pratos["Tropeiro"], quantidade: 1 }] };
     await expect(executarAcao(db, outro.id, corpo)).rejects.toMatchObject({ status: 404 });
     await expect(executarAcao(db, restauranteId, { ...corpo, mesa: 99 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("painéis trazem a hora do último pedido para avisar mesa parada", async () => {
+    const r = await pedir("demo-mesa-4", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await db.query("UPDATE pedidos SET criado_em = now() - interval '2 hours' WHERE sessao_id = $1", [r.sessaoId]);
+    const mesa = (await painelGarcom(db, restauranteId)).mesas.find((m) => m.numero === 4)!;
+    expect(mesaParada(mesa.ultimo_pedido_em, false)).toBe(true);
+    const sessao = (await painelCaixa(db, restauranteId)).sessoes.find((s) => s.mesa === 4)!;
+    expect(mesaParada(sessao.ultimo_pedido_em, sessao.pediu_conta)).toBe(true);
+    // Um pedido novo tira o aviso.
+    await pedir("demo-mesa-4", [["Suco de laranja", 1]]);
+    const depois = (await painelGarcom(db, restauranteId)).mesas.find((m) => m.numero === 4)!;
+    expect(mesaParada(depois.ultimo_pedido_em, false)).toBe(false);
   });
 
   it("transições permitidas", () => {

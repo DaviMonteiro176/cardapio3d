@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { formatarReais } from "@/lib/dinheiro";
 import type { Conta } from "@/lib/pedidos";
+import { mesaParada } from "@/lib/tempo";
 import { tempoDesde, useConsultaPeriodica } from "../cliente-api";
 import { usarAcao } from "./usarAcao";
 
-type SessaoCaixa = { id: number; mesa: number; aberta_em: string; pediu_conta: boolean; conta: Conta };
+type SessaoCaixa = { id: number; mesa: number; aberta_em: string; pediu_conta: boolean; ultimo_pedido_em: string | null; conta: Conta };
 
 const FORMAS = [
   ["pix", "Pix"],
@@ -37,7 +38,13 @@ export default function PainelCaixa({ slug }: { slug: string }) {
           <div key={s.id} className="cartao lista">
             <div className="linha">
               <strong style={{ fontSize: "1.2rem" }}>Mesa {s.mesa}</strong>
-              {s.pediu_conta ? <span className="selo destaque">Pediu a conta</span> : <span className="suave pequeno">aberta há {tempoDesde(s.aberta_em)}</span>}
+              {s.pediu_conta ? (
+                <span className="selo destaque">Pediu a conta</span>
+              ) : mesaParada(s.ultimo_pedido_em, false) ? (
+                <span className="selo alerta">Sem pedido há {tempoDesde(s.ultimo_pedido_em!)}</span>
+              ) : (
+                <span className="suave pequeno">aberta há {tempoDesde(s.aberta_em)}</span>
+              )}
             </div>
             {s.conta.itens.map((i) => (
               <div key={`${i.nome}-${i.preco_centavos}`} className="linha pequeno">

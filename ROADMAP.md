@@ -5,11 +5,12 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Aviso no caixa e no garçom para mesa aberta há muito tempo sem pedido novo.
 - [ ] Limitar pedidos por mesa (por exemplo, no máximo 1 a cada 10 segundos) para evitar clique duplo e abuso.
 - [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
 - [ ] Na tela do garçom, abrir a mesa e ver o que ela já pediu e o total antes de lançar mais.
 - [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
+- [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
+- [ ] Botão para o garçom liberar a tela da cozinha para tocar som (o navegador só toca som depois de um toque na página).
 - [ ] Reordenar categorias e pratos no painel do dono (subir e descer).
 - [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
@@ -51,6 +52,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: aviso de mesa aberta sem pedido há 60 minutos, para o garçom e o caixa. Corrigido o bipe que parava depois de alguns pedidos.
 - 29/12/2026: garçom lança pedido pela tela de mesas, direto para a cozinha (e aprova a mesa se ela estava esperando). Tecla Esc fecha o detalhe do prato e o carrinho.
 - 29/12/2026: modelos 3D por prato (GLB e USDZ no painel do dono), prato 3D de exemplo gerado em código no tamanho real, dois pratos da demonstração com "Ver na mesa". Fechamento da conta trava a mesa e confere o total que o caixa viu.
 - 29/12/2026: fotos dos pratos (envio, troca e remoção no painel do dono; tipo conferido pelos bytes; até 3 MB; foto antiga apagada).

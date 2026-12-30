@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dividirConta, formatarReais, lerPreco, taxaServico } from "@/lib/dinheiro";
 import { conferirPin, criarTokenEquipe, hashPin, lerTokenEquipe } from "@/lib/auth";
+import { mesaParada, minutosDesde } from "@/lib/tempo";
 
 describe("dinheiro", () => {
   it("formata em reais", () => {
@@ -55,5 +56,26 @@ describe("login da equipe", () => {
     expect(lerTokenEquipe(token, agora + 1000 * 60 * 60 * 17)).toBeNull();
     expect(lerTokenEquipe(undefined)).toBeNull();
     expect(lerTokenEquipe("a.b")).toBeNull();
+  });
+});
+
+describe("mesa parada", () => {
+  const agora = Date.parse("2026-12-30T00:00:00Z");
+  const haMinutos = (m: number) => new Date(agora - m * 60000).toISOString();
+
+  it("avisa depois de 60 minutos sem pedido", () => {
+    expect(mesaParada(haMinutos(59), false, agora)).toBe(false);
+    expect(mesaParada(haMinutos(60), false, agora)).toBe(true);
+    expect(mesaParada(haMinutos(180), false, agora)).toBe(true);
+  });
+
+  it("não avisa mesa que já pediu a conta nem mesa sem pedido", () => {
+    expect(mesaParada(haMinutos(180), true, agora)).toBe(false);
+    expect(mesaParada(null, false, agora)).toBe(false);
+  });
+
+  it("minutos nunca negativos", () => {
+    expect(minutosDesde(new Date(agora + 60000), agora)).toBe(0);
+    expect(minutosDesde(haMinutos(5), agora)).toBe(5);
   });
 });
