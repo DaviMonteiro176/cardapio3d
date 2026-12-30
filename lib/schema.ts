@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS itens_pedido (
   observacao      TEXT NOT NULL DEFAULT ''
 );
 
+-- Prato arquivado sai do cardápio e do painel, mas fica no banco para o histórico e pode voltar.
+ALTER TABLE pratos ADD COLUMN IF NOT EXISTS arquivado BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS chamados (
   id         SERIAL PRIMARY KEY,
   sessao_id  INTEGER NOT NULL REFERENCES sessoes_mesa(id) ON DELETE CASCADE,
@@ -87,4 +90,11 @@ CREATE TABLE IF NOT EXISTS chamados (
   status     TEXT NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto','atendido')),
   criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
+CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
+CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);
+CREATE INDEX IF NOT EXISTS pratos_por_restaurante ON pratos (restaurante_id, categoria_id);
+CREATE INDEX IF NOT EXISTS categorias_por_restaurante ON categorias (restaurante_id);
+CREATE INDEX IF NOT EXISTS sessoes_por_mesa ON sessoes_mesa (mesa_id, status);
 `;

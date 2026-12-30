@@ -365,6 +365,50 @@ describe("dono", () => {
     ).rejects.toThrow(/Direção/);
   });
 
+  it("arquivar prato tira do cardápio e dos pedidos, e restaurar traz de volta", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "arquivar_prato", pratoId: pratos["Tropeiro"] });
+    const visiveis = (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).map((p) => p.nome);
+    expect(visiveis).not.toContain("Tropeiro");
+    await expect(pedir("demo-mesa-2", [["Tropeiro", 1]])).rejects.toThrow(/não existe/);
+    // O pedido antigo continua na conta com o nome da época.
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    expect((await situacaoDaMesa(db, "demo-mesa-1")).conta!.itens[0].nome).toBe("Tropeiro");
+    // O dono ainda vê o prato arquivado.
+    const doDono = (await buscarCardapio(db, restauranteId, false)).flatMap((c) => c.pratos).find((p) => p.nome === "Tropeiro")!;
+    expect(doDono.arquivado).toBe(true);
+    await executarAcao(db, restauranteId, { acao: "restaurar_prato", pratoId: pratos["Tropeiro"] });
+    expect((await pedir("demo-mesa-3", [["Tropeiro", 1]])).status).toBe("aguardando_aprovacao");
+  });
+
+  it("apaga só categoria sem pratos ativos e leva junto os arquivados", async () => {
+    const cats = await buscarCardapio(db, restauranteId, false);
+    const bebidas = cats.find((c) => c.nome === "Bebidas")!;
+    await expect(executarAcao(db, restauranteId, { acao: "apagar_categoria", categoriaId: bebidas.id })).rejects.toMatchObject({ status: 409 });
+    for (const p of bebidas.pratos) await executarAcao(db, restauranteId, { acao: "arquivar_prato", pratoId: p.id });
+    await executarAcao(db, restauranteId, { acao: "apagar_categoria", categoriaId: bebidas.id });
+    const depois = await buscarCardapio(db, restauranteId, false);
+    expect(depois.map((c) => c.nome)).toEqual(["Petiscos", "Pratos"]);
+    const [restantes] = await db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM pratos WHERE categoria_id = $1", [bebidas.id]);
+    expect(restantes.n).toBe(0);
+  });
+
+  it("não arquiva nem apaga coisa de outro restaurante", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(executarAcao(db, outro.id, { acao: "arquivar_prato", pratoId: pratos["Tropeiro"] })).rejects.toMatchObject({ status: 404 });
+    const [cat] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE restaurante_id = $1 LIMIT 1", [restauranteId]);
+    await expect(executarAcao(db, outro.id, { acao: "apagar_categoria", categoriaId: cat.id })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("aplicar o esquema de novo não apaga nada (banco que já existia)", async () => {
+    const { SCHEMA_SQL } = await import("@/lib/schema");
+    await db.exec(SCHEMA_SQL);
+    await db.exec(SCHEMA_SQL);
+    expect(await buscarCardapio(db, restauranteId)).toHaveLength(3);
+  });
+
   it("recusa ação desconhecida", async () => {
     await expect(executarAcao(db, restauranteId, { acao: "apagar_tudo" })).rejects.toThrow(/desconhecida/);
   });

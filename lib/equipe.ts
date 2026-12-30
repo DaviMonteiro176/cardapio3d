@@ -395,10 +395,36 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (!prato) throw naoEncontrado("Prato");
       const irmaos = await db.query<{ id: number }>(
-        "SELECT id FROM pratos WHERE restaurante_id = $1 AND categoria_id = $2 ORDER BY ordem, id",
+        "SELECT id FROM pratos WHERE restaurante_id = $1 AND categoria_id = $2 AND NOT arquivado ORDER BY ordem, id",
         [restauranteId, prato.categoria_id],
       );
       await reordenar(db, "pratos", irmaos, pratoId, lerDirecao(a.direcao), restauranteId);
+      return { ok: true };
+    }
+    case "arquivar_prato":
+    case "restaurar_prato": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const arquivar = a.acao === "arquivar_prato";
+      const linhas = await db.query(
+        "UPDATE pratos SET arquivado = $1 WHERE id = $2 AND restaurante_id = $3 RETURNING id",
+        [arquivar, pratoId, restauranteId],
+      );
+      if (linhas.length === 0) throw naoEncontrado("Prato");
+      return { ok: true };
+    }
+    case "apagar_categoria": {
+      const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
+      const [cat] = await db.query<{ ativos: number }>(
+        `SELECT (SELECT COUNT(*) FROM pratos p WHERE p.categoria_id = c.id AND NOT p.arquivado)::int AS ativos
+           FROM categorias c WHERE c.id = $1 AND c.restaurante_id = $2`,
+        [categoriaId, restauranteId],
+      );
+      if (!cat) throw naoEncontrado("Categoria");
+      if (cat.ativos > 0) {
+        throw new ErroDeNegocio("Só dá para apagar categoria sem pratos. Mova ou arquive os pratos dela antes.", 409);
+      }
+      // Pratos arquivados da categoria vão junto; os pedidos antigos guardam nome e preço.
+      await db.query("DELETE FROM categorias WHERE id = $1 AND restaurante_id = $2", [categoriaId, restauranteId]);
       return { ok: true };
     }
     case "criar_mesa": {

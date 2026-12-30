@@ -23,6 +23,7 @@ export type Prato = {
   modelo_glb_url: string | null;
   modelo_usdz_url: string | null;
   disponivel: boolean;
+  arquivado: boolean;
 };
 
 export type Categoria = { id: number; nome: string; pratos: Prato[] };
@@ -47,9 +48,9 @@ export async function buscarCardapio(db: Db, restauranteId: number, soDisponivei
   );
   const pratos = await db.query<Prato>(
     `SELECT id, categoria_id, nome, descricao, preco_centavos, foto_url, serve, diametro_cm,
-            modelo_glb_url, modelo_usdz_url, disponivel
+            modelo_glb_url, modelo_usdz_url, disponivel, arquivado
        FROM pratos
-      WHERE restaurante_id = $1 ${soDisponiveis ? "AND disponivel" : ""}
+      WHERE restaurante_id = $1 ${soDisponiveis ? "AND disponivel AND NOT arquivado" : ""}
       ORDER BY ordem, id`,
     [restauranteId],
   );

@@ -2,6 +2,29 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 6h40 (rodada 7): arquivar prato e apagar categoria
+
+**O que foi feito**
+- O dono arquiva um prato que saiu do cardápio de vez. Ele some do cardápio do cliente, não pode mais ser pedido,
+  e vai para a lista "Arquivados" no painel, de onde pode voltar. Os pedidos antigos continuam com o nome e o preço
+  da época.
+- O dono apaga uma categoria que não tem pratos ativos. Se ela tiver pratos arquivados, o painel avisa que eles
+  serão apagados de vez antes de confirmar.
+- Coluna nova `pratos.arquivado`, criada com `ADD COLUMN IF NOT EXISTS`, então bancos que já existiam também
+  recebem a coluna ao iniciar.
+
+**Revisão de código (área: banco)**
+- O Postgres não cria índice para chave estrangeira sozinho, e várias buscas de toda hora não tinham índice: itens
+  por pedido (a fila da cozinha lê isso a cada 3 segundos), chamados por sessão, pratos e categorias por restaurante,
+  sessões por mesa. Criei os cinco.
+
+**Testes**
+- 64 testes passando (4 novos: arquivar e restaurar, apagar categoria, isolamento entre restaurantes, esquema
+  aplicado de novo sem perder dados). Teste de fumaça com 2 verificações novas, tudo passando.
+
+**Próximo passo**
+- "Foto plana em escala" (todo prato com foto ganha "Ver na mesa"), ou adicionais por prato.
+
 ## 30/12/2026, 3h40 (rodada 6): ordem do cardápio e segurança
 
 **O que foi feito**

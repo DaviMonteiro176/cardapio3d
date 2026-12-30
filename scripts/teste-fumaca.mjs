@@ -133,6 +133,10 @@ try {
   const cabecalhos = await fetch(BASE + "/m/demo-mesa-1");
   conferir("páginas não abrem dentro de quadro de outro site", cabecalhos.headers.get("x-frame-options") === "DENY");
 
+  const arquivar = await req("POST", "/api/equipe/bar-demo/acao", { acao: "arquivar_prato", pratoId: 9 });
+  conferir("dono arquiva prato", arquivar.status === 200, arquivar.texto);
+  conferir("prato arquivado some do cardápio", !(await req("GET", "/m/demo-mesa-2")).texto.includes("Cerveja 600 ml"));
+
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
   }

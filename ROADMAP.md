@@ -11,7 +11,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
 - [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
 - [ ] Botão para o garçom liberar a tela da cozinha para tocar som (o navegador só toca som depois de um toque na página).
-- [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
 ## Prioridade média
 
@@ -23,8 +22,10 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Adicionais por prato (ex.: bacon extra) com preço.
 - [ ] Vendas do dia no painel do dono: total, por forma de pagamento, pratos mais pedidos, tempo médio de preparo.
 - [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
-- [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS`.
+- [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
+- [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
+- [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
 - [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
@@ -53,6 +54,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: arquivar e trazer de volta prato (sai do cardápio, mas o histórico dos pedidos fica), apagar categoria sem pratos ativos. Índices que faltavam no banco.
 - 30/12/2026: reordenar categorias e pratos (subir e descer). Limite de login por restaurante, além do limite por endereço. Cabeçalhos de segurança (sem abrir em quadro de outro site, nosniff, referrer, permissões).
 - 30/12/2026: aviso de mesa aberta sem pedido há 60 minutos, para o garçom e o caixa. Corrigido o bipe que parava depois de alguns pedidos.
 - 29/12/2026: garçom lança pedido pela tela de mesas, direto para a cozinha (e aprova a mesa se ela estava esperando). Tecla Esc fecha o detalhe do prato e o carrinho.

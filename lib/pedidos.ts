@@ -66,7 +66,7 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
 
     const ids = [...new Set(entrada.itens.map((i) => i.pratoId))];
     const pratos = await tx.query<{ id: number; nome: string; preco_centavos: number; disponivel: boolean }>(
-      "SELECT id, nome, preco_centavos, disponivel FROM pratos WHERE restaurante_id = $1 AND id = ANY($2::int[])",
+      "SELECT id, nome, preco_centavos, disponivel FROM pratos WHERE restaurante_id = $1 AND NOT arquivado AND id = ANY($2::int[])",
       [mesa.restaurante_id, ids],
     );
     const porId = new Map(pratos.map((p) => [p.id, p]));

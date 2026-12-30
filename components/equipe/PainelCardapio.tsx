@@ -175,9 +175,25 @@ export default function PainelCardapio({ slug }: { slug: string }) {
               ocupado={ocupado}
               mover={(direcao) => agir({ acao: "mover_categoria", categoriaId: c.id, direcao })}
             />
-            {c.pratos.length === 0 && <p className="suave pequeno">Nenhum prato nesta categoria. Ela não aparece para o cliente.</p>}
+            {c.pratos.every((p) => p.arquivado) && (
+              <p className="suave pequeno">
+                Nenhum prato nesta categoria. Ela não aparece para o cliente.{" "}
+                <button
+                  type="button"
+                  className="perigo"
+                  disabled={ocupado}
+                  onClick={() => {
+                    const arquivados = c.pratos.length;
+                    const aviso = arquivados > 0 ? ` Os ${arquivados} prato(s) arquivados dela serão apagados de vez.` : "";
+                    if (confirm(`Apagar a categoria ${c.nome}?${aviso}`)) agir({ acao: "apagar_categoria", categoriaId: c.id });
+                  }}
+                >
+                  Apagar categoria
+                </button>
+              </p>
+            )}
             <div className="lista">
-              {c.pratos.map((p, ip) =>
+              {c.pratos.filter((p) => !p.arquivado).map((p, ip, ativos) =>
                 editando === p.id ? (
                   <div key={p.id} className="cartao">
                     <FormPrato
@@ -209,7 +225,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                       <Setas
                         rotulo={p.nome}
                         primeiro={ip === 0}
-                        ultimo={ip === c.pratos.length - 1}
+                        ultimo={ip === ativos.length - 1}
                         ocupado={ocupado}
                         mover={(direcao) => agir({ acao: "mover_prato", pratoId: p.id, direcao })}
                       />
@@ -235,6 +251,17 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                       <button disabled={ocupado} onClick={() => setEditando(p.id)}>
                         Editar
                       </button>
+                      <button
+                        className="perigo"
+                        disabled={ocupado}
+                        onClick={() => {
+                          if (confirm(`Arquivar ${p.nome}? Ele sai do cardápio, e você pode trazer de volta depois.`)) {
+                            agir({ acao: "arquivar_prato", pratoId: p.id });
+                          }
+                        }}
+                      >
+                        Arquivar
+                      </button>
                       <button disabled={ocupado} onClick={() => agir({ acao: "alternar_prato", pratoId: p.id })}>
                         {p.disponivel ? "Acabou" : "Voltou"}
                       </button>
@@ -257,6 +284,27 @@ export default function PainelCardapio({ slug }: { slug: string }) {
             aoSalvar={async (dadosPrato) => (await agir({ acao: "criar_prato", ...dadosPrato })) !== null}
           />
         </div>
+        {categorias.some((c) => c.pratos.some((p) => p.arquivado)) && (
+          <>
+            <h2>Arquivados</h2>
+            <div className="lista">
+              {categorias.flatMap((c) =>
+                c.pratos
+                  .filter((p) => p.arquivado)
+                  .map((p) => (
+                    <div key={p.id} className="cartao linha" style={{ alignItems: "center" }}>
+                      <span>
+                        <strong>{p.nome}</strong> <span className="suave pequeno">· {c.nome}</span>
+                      </span>
+                      <button disabled={ocupado} onClick={() => agir({ acao: "restaurar_prato", pratoId: p.id })}>
+                        Trazer de volta
+                      </button>
+                    </div>
+                  )),
+              )}
+            </div>
+          </>
+        )}
         <h2>Nova categoria</h2>
         <form
           className="cartao"
