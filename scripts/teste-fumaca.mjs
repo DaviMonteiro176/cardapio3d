@@ -128,6 +128,11 @@ try {
   const lancado = await req("POST", "/api/equipe/bar-demo/acao", { acao: "lancar_pedido", mesa: 3, itens: [{ pratoId: 6, quantidade: 1 }] });
   conferir("pedido do garçom vai direto para a cozinha", lancado.json?.status === "recebido", lancado.texto);
 
+  const mover = await req("POST", "/api/equipe/bar-demo/acao", { acao: "mover_prato", pratoId: 2, direcao: "subir" });
+  conferir("dono reordena prato", mover.status === 200, mover.texto);
+  const cabecalhos = await fetch(BASE + "/m/demo-mesa-1");
+  conferir("páginas não abrem dentro de quadro de outro site", cabecalhos.headers.get("x-frame-options") === "DENY");
+
   for (const area of ["", "/cozinha", "/garcom", "/caixa", "/cardapio", "/mesas"]) {
     conferir(`página da equipe${area || " (início)"} abre`, (await req("GET", `/equipe/bar-demo${area}`)).status === 200);
   }

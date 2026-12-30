@@ -121,6 +121,32 @@ function NomeCategoria({ categoria, ocupado, renomear }: { categoria: Categoria;
   );
 }
 
+/** Botões para subir e descer um item na ordem do cardápio. */
+function Setas({
+  rotulo,
+  primeiro,
+  ultimo,
+  ocupado,
+  mover,
+}: {
+  rotulo: string;
+  primeiro: boolean;
+  ultimo: boolean;
+  ocupado: boolean;
+  mover: (direcao: "subir" | "descer") => void;
+}) {
+  return (
+    <span style={{ display: "inline-flex", gap: 4 }}>
+      <button type="button" aria-label={`Subir ${rotulo}`} disabled={ocupado || primeiro} onClick={() => mover("subir")}>
+        ↑
+      </button>
+      <button type="button" aria-label={`Descer ${rotulo}`} disabled={ocupado || ultimo} onClick={() => mover("descer")}>
+        ↓
+      </button>
+    </span>
+  );
+}
+
 export default function PainelCardapio({ slug }: { slug: string }) {
   const { dados, erro, atualizar } = useConsultaPeriodica<{ categorias: Categoria[] }>(`/api/equipe/${slug}/painel?visao=dono`, 15000);
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
@@ -135,16 +161,23 @@ export default function PainelCardapio({ slug }: { slug: string }) {
       <section>
         {erroAcao && <p className="erro">{erroAcao}</p>}
         {categorias.length === 0 && <p className="suave">Crie uma categoria para começar o cardápio.</p>}
-        {categorias.map((c) => (
+        {categorias.map((c, ic) => (
           <div key={c.id}>
             <NomeCategoria
               categoria={c}
               ocupado={ocupado}
               renomear={async (nome) => (await agir({ acao: "renomear_categoria", categoriaId: c.id, nome })) !== null}
             />
+            <Setas
+              rotulo={`a categoria ${c.nome}`}
+              primeiro={ic === 0}
+              ultimo={ic === categorias.length - 1}
+              ocupado={ocupado}
+              mover={(direcao) => agir({ acao: "mover_categoria", categoriaId: c.id, direcao })}
+            />
             {c.pratos.length === 0 && <p className="suave pequeno">Nenhum prato nesta categoria. Ela não aparece para o cliente.</p>}
             <div className="lista">
-              {c.pratos.map((p) =>
+              {c.pratos.map((p, ip) =>
                 editando === p.id ? (
                   <div key={p.id} className="cartao">
                     <FormPrato
@@ -173,6 +206,13 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                       </span>
                     </span>
                     <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      <Setas
+                        rotulo={p.nome}
+                        primeiro={ip === 0}
+                        ultimo={ip === c.pratos.length - 1}
+                        ocupado={ocupado}
+                        mover={(direcao) => agir({ acao: "mover_prato", pratoId: p.id, direcao })}
+                      />
                       <EnviarFoto
                         slug={slug}
                         pratoId={p.id}

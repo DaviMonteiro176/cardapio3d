@@ -141,6 +141,37 @@ function inteiroPositivo(v: unknown, campo: string): number {
   return n;
 }
 
+function lerDirecao(v: unknown): -1 | 1 {
+  if (v === "subir") return -1;
+  if (v === "descer") return 1;
+  throw new ErroDeNegocio("Direção inválida. Use subir ou descer.");
+}
+
+/**
+ * Troca o item de lugar com o vizinho e regrava a ordem de todos (0, 1, 2…),
+ * o que também conserta ordens repetidas antigas. No topo ou no fim, não faz nada.
+ */
+async function reordenar(
+  db: Db,
+  tabela: "categorias" | "pratos",
+  lista: { id: number }[],
+  id: number,
+  direcao: -1 | 1,
+  restauranteId: number,
+) {
+  const i = lista.findIndex((x) => x.id === id);
+  if (i < 0) throw naoEncontrado(tabela === "pratos" ? "Prato" : "Categoria");
+  const j = i + direcao;
+  if (j < 0 || j >= lista.length) return;
+  const ids = lista.map((x) => x.id);
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await db.transaction(async (tx) => {
+    for (let ordem = 0; ordem < ids.length; ordem++) {
+      await tx.query(`UPDATE ${tabela} SET ordem = $1 WHERE id = $2 AND restaurante_id = $3`, [ordem, ids[ordem], restauranteId]);
+    }
+  });
+}
+
 /** Lê e valida os campos de um prato vindos do painel do dono. */
 export function lerCamposPrato(a: Record<string, unknown>) {
   const nome = String(a.nome ?? "").trim().slice(0, 80);
@@ -346,6 +377,29 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (!mesa) throw naoEncontrado("Mesa");
       return criarPedido(db, mesa.token, a, { peloGarcom: true });
+    }
+    case "mover_categoria": {
+      const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
+      const irmas = await db.query<{ id: number }>(
+        "SELECT id FROM categorias WHERE restaurante_id = $1 ORDER BY ordem, id",
+        [restauranteId],
+      );
+      await reordenar(db, "categorias", irmas, categoriaId, lerDirecao(a.direcao), restauranteId);
+      return { ok: true };
+    }
+    case "mover_prato": {
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const [prato] = await db.query<{ categoria_id: number }>(
+        "SELECT categoria_id FROM pratos WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      if (!prato) throw naoEncontrado("Prato");
+      const irmaos = await db.query<{ id: number }>(
+        "SELECT id FROM pratos WHERE restaurante_id = $1 AND categoria_id = $2 ORDER BY ordem, id",
+        [restauranteId, prato.categoria_id],
+      );
+      await reordenar(db, "pratos", irmaos, pratoId, lerDirecao(a.direcao), restauranteId);
+      return { ok: true };
     }
     case "criar_mesa": {
       const numero = inteiroPositivo(a.numero, "Número da mesa");

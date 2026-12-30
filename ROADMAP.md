@@ -11,7 +11,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Prender o foco dentro da folha aberta (detalhe do prato e carrinho) e devolvê-lo ao fechar, para quem usa leitor de tela.
 - [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
 - [ ] Botão para o garçom liberar a tela da cozinha para tocar som (o navegador só toca som depois de um toque na página).
-- [ ] Reordenar categorias e pratos no painel do dono (subir e descer).
 - [ ] Apagar categoria vazia e arquivar prato que saiu do cardápio de vez (sem perder o histórico dos pedidos).
 
 ## Prioridade média
@@ -19,6 +18,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] "Foto plana em escala": gerar um GLB de disco fino com a foto de cima e o diâmetro do prato, para todo prato ter "Ver na mesa". O gerador `lib/glb.ts` já faz o disco; falta a textura (imagem embutida no GLB e coordenadas UV).
 - [ ] Papéis da equipe (dono, garçom, cozinha, caixa) com PINs separados e telas limitadas a cada papel.
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
+- [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
+- [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
 - [ ] Adicionais por prato (ex.: bacon extra) com preço.
 - [ ] Vendas do dia no painel do dono: total, por forma de pagamento, pratos mais pedidos, tempo médio de preparo.
 - [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
@@ -52,6 +53,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 30/12/2026: reordenar categorias e pratos (subir e descer). Limite de login por restaurante, além do limite por endereço. Cabeçalhos de segurança (sem abrir em quadro de outro site, nosniff, referrer, permissões).
 - 30/12/2026: aviso de mesa aberta sem pedido há 60 minutos, para o garçom e o caixa. Corrigido o bipe que parava depois de alguns pedidos.
 - 29/12/2026: garçom lança pedido pela tela de mesas, direto para a cozinha (e aprova a mesa se ela estava esperando). Tecla Esc fecha o detalhe do prato e o carrinho.
 - 29/12/2026: modelos 3D por prato (GLB e USDZ no painel do dono), prato 3D de exemplo gerado em código no tamanho real, dois pratos da demonstração com "Ver na mesa". Fechamento da conta trava a mesa e confere o total que o caixa viu.

@@ -332,6 +332,39 @@ describe("dono", () => {
     expect((await buscarCardapio(db, restauranteId)).some((c) => c.nome === "Doces")).toBe(false);
   });
 
+  it("reordena categorias e pratos, sem sair do lugar nas pontas", async () => {
+    const nomes = async () => (await buscarCardapio(db, restauranteId, false)).map((c) => c.nome);
+    const id = async (nome: string) => (await buscarCardapio(db, restauranteId, false)).find((c) => c.nome === nome)!.id;
+    expect(await nomes()).toEqual(["Petiscos", "Pratos", "Bebidas"]);
+    await executarAcao(db, restauranteId, { acao: "mover_categoria", categoriaId: await id("Bebidas"), direcao: "subir" });
+    expect(await nomes()).toEqual(["Petiscos", "Bebidas", "Pratos"]);
+    await executarAcao(db, restauranteId, { acao: "mover_categoria", categoriaId: await id("Petiscos"), direcao: "subir" });
+    expect(await nomes()).toEqual(["Petiscos", "Bebidas", "Pratos"]);
+
+    const pratosDe = async (cat: string) =>
+      (await buscarCardapio(db, restauranteId, false)).find((c) => c.nome === cat)!.pratos.map((p) => p.nome);
+    await executarAcao(db, restauranteId, { acao: "mover_prato", pratoId: pratos["Batata frita"], direcao: "descer" });
+    expect(await pratosDe("Petiscos")).toEqual(["Pastel de angu", "Batata frita", "Bolinho de feijoada"]);
+    await executarAcao(db, restauranteId, { acao: "mover_prato", pratoId: pratos["Bolinho de feijoada"], direcao: "descer" });
+    expect(await pratosDe("Petiscos")).toEqual(["Pastel de angu", "Batata frita", "Bolinho de feijoada"]);
+  });
+
+  it("não reordena coisa de outro restaurante e recusa direção inválida", async () => {
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(
+      executarAcao(db, outro.id, { acao: "mover_prato", pratoId: pratos["Tropeiro"], direcao: "subir" }),
+    ).rejects.toMatchObject({ status: 404 });
+    const [cat] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE restaurante_id = $1 LIMIT 1", [restauranteId]);
+    await expect(
+      executarAcao(db, outro.id, { acao: "mover_categoria", categoriaId: cat.id, direcao: "subir" }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "mover_prato", pratoId: pratos["Tropeiro"], direcao: "lado" }),
+    ).rejects.toThrow(/Direção/);
+  });
+
   it("recusa ação desconhecida", async () => {
     await expect(executarAcao(db, restauranteId, { acao: "apagar_tudo" })).rejects.toThrow(/desconhecida/);
   });

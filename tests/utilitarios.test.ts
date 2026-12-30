@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dividirConta, formatarReais, lerPreco, taxaServico } from "@/lib/dinheiro";
 import { conferirPin, criarTokenEquipe, hashPin, lerTokenEquipe } from "@/lib/auth";
 import { mesaParada, minutosDesde } from "@/lib/tempo";
+import { acertoDeLogin, falhaDeLogin, loginBloqueado, MAX_POR_ENDERECO, MAX_POR_RESTAURANTE } from "@/lib/limite";
 
 describe("dinheiro", () => {
   it("formata em reais", () => {
@@ -77,5 +78,28 @@ describe("mesa parada", () => {
   it("minutos nunca negativos", () => {
     expect(minutosDesde(new Date(agora + 60000), agora)).toBe(0);
     expect(minutosDesde(haMinutos(5), agora)).toBe(5);
+  });
+});
+
+describe("limite de tentativas de login", () => {
+  const agora = Date.parse("2026-12-30T03:00:00Z");
+
+  it("bloqueia o endereço depois de 5 erros e libera depois de 5 minutos", () => {
+    for (let i = 0; i < MAX_POR_ENDERECO; i++) falhaDeLogin("r1", "1.1.1.1", agora);
+    expect(loginBloqueado("r1", "1.1.1.1", agora)).toBe(true);
+    expect(loginBloqueado("r1", "2.2.2.2", agora)).toBe(false);
+    expect(loginBloqueado("r2", "1.1.1.1", agora)).toBe(false);
+    expect(loginBloqueado("r1", "1.1.1.1", agora + 5 * 60 * 1000 + 1)).toBe(false);
+  });
+
+  it("bloqueia o restaurante quando os erros vêm de muitos endereços", () => {
+    for (let i = 0; i < MAX_POR_RESTAURANTE; i++) falhaDeLogin("r3", `10.0.0.${i}`, agora);
+    expect(loginBloqueado("r3", "10.0.1.1", agora)).toBe(true);
+  });
+
+  it("acerto limpa o endereço, mas não o total do restaurante", () => {
+    for (let i = 0; i < MAX_POR_ENDERECO; i++) falhaDeLogin("r4", "3.3.3.3", agora);
+    acertoDeLogin("r4", "3.3.3.3");
+    expect(loginBloqueado("r4", "3.3.3.3", agora)).toBe(false);
   });
 });

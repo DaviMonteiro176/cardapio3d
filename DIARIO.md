@@ -2,6 +2,27 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 30/12/2026, 3h40 (rodada 6): ordem do cardápio e segurança
+
+**O que foi feito**
+- O dono sobe e desce categorias e pratos no painel do cardápio, com setas. O cliente vê a nova ordem na hora.
+  Cada movimento regrava a ordem de todos os irmãos (0, 1, 2…), o que conserta ordens repetidas antigas.
+
+**Revisão de código (área: segurança)**
+- O limite de login era só por endereço, e o cabeçalho com o endereço do cliente pode ser forjado fora de um proxy
+  confiável. Agora há também um limite de 30 erros a cada 5 minutos por restaurante, somando todos os endereços.
+  Com PIN de 4 dígitos, isso ainda é fraco a longo prazo; foi para o ROADMAP pedir 6 dígitos e deixar o dono trocar o PIN.
+- Cabeçalhos de segurança em todas as páginas: nenhuma pode abrir dentro de um quadro de outro site (protege o
+  painel da equipe contra clique enganado), nosniff, referrer e permissões (só a câmera, que a realidade aumentada usa).
+  A política de conteúdo (CSP) ficou para o ROADMAP, porque precisa ser testada com o model-viewer.
+
+**Testes**
+- 60 testes passando (5 novos: ordem de categorias e pratos, pontas, outro restaurante e direção inválida; limites
+  de login por endereço, por restaurante e acerto). Teste de fumaça com 2 verificações novas, tudo passando.
+
+**Próximo passo**
+- Apagar categoria vazia e arquivar prato que saiu do cardápio de vez.
+
 ## 30/12/2026, 0h40 (rodada 5): aviso de mesa parada
 
 **O que foi feito**
