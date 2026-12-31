@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 const LINKS = [
   ["cozinha", "Cozinha"],
+  ["bar", "Bar"],
   ["garcom", "Garçom"],
   ["caixa", "Caixa"],
   ["cardapio", "Cardápio"],

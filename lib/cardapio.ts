@@ -29,7 +29,7 @@ export type Prato = {
   adicionais: Adicional[];
 };
 
-export type Categoria = { id: number; nome: string; pratos: Prato[] };
+export type Categoria = { id: number; nome: string; destino: "cozinha" | "bar"; pratos: Prato[] };
 
 export async function buscarMesa(db: Db, token: string): Promise<Mesa> {
   const [mesa] = await db.query<Mesa>(
@@ -45,8 +45,8 @@ export async function buscarMesa(db: Db, token: string): Promise<Mesa> {
 
 /** Cardápio agrupado por categoria. Com `soDisponiveis`, esconde o que o dono pausou. */
 export async function buscarCardapio(db: Db, restauranteId: number, soDisponiveis = true): Promise<Categoria[]> {
-  const categorias = await db.query<{ id: number; nome: string }>(
-    "SELECT id, nome FROM categorias WHERE restaurante_id = $1 ORDER BY ordem, id",
+  const categorias = await db.query<{ id: number; nome: string; destino: "cozinha" | "bar" }>(
+    "SELECT id, nome, destino FROM categorias WHERE restaurante_id = $1 ORDER BY ordem, id",
     [restauranteId],
   );
   const pratos = await db.query<Omit<Prato, "adicionais"> & { adicionais?: Adicional[] }>(

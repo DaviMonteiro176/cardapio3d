@@ -8,6 +8,7 @@ import { ErroDeNegocio } from "./erros";
 import { taxaServico } from "./dinheiro";
 
 export type StatusPedido = "aguardando_aprovacao" | "recebido" | "preparando" | "pronto" | "entregue" | "recusado";
+export type Destino = "cozinha" | "bar";
 export type StatusSessao = "aguardando_aprovacao" | "aberta" | "fechada" | "recusada";
 
 export type ItemEntrada = { pratoId: number; quantidade: number; observacao?: string; adicionais?: number[] };
@@ -74,8 +75,10 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
     await tx.query("SELECT id FROM mesas WHERE id = $1 FOR UPDATE", [mesa.id]);
 
     const ids = [...new Set(entrada.itens.map((i) => i.pratoId))];
-    const pratos = await tx.query<{ id: number; nome: string; preco_centavos: number; disponivel: boolean }>(
-      "SELECT id, nome, preco_centavos, disponivel FROM pratos WHERE restaurante_id = $1 AND NOT arquivado AND id = ANY($2::int[])",
+    const pratos = await tx.query<{ id: number; nome: string; preco_centavos: number; disponivel: boolean; destino: Destino }>(
+      `SELECT p.id, p.nome, p.preco_centavos, p.disponivel, c.destino
+         FROM pratos p JOIN categorias c ON c.id = p.categoria_id
+        WHERE p.restaurante_id = $1 AND NOT p.arquivado AND p.id = ANY($2::int[])`,
       [mesa.restaurante_id, ids],
     );
     const porId = new Map(pratos.map((p) => [p.id, p]));
@@ -103,6 +106,7 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       if (acabou) throw new ErroDeNegocio(`${acabou.nome} acabou. Tire o adicional de ${p.nome} para continuar.`);
       return {
         prato_id: p.id,
+        destino: p.destino,
         nome: p.nome,
         quantidade: item.quantidade,
         observacao: item.observacao ?? "",
@@ -132,23 +136,34 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
     await conferirRepeticao(tx, sessao.id, entrada, linhas);
     const status: StatusPedido = sessao.status === "aberta" ? "recebido" : "aguardando_aprovacao";
 
-    const [pedido] = await tx.query<{ id: number }>(
-      "INSERT INTO pedidos (sessao_id, nome_cliente, observacao, status) VALUES ($1, $2, $3, $4) RETURNING id",
-      [sessao.id, entrada.nomeCliente ?? "", entrada.observacao ?? "", status],
-    );
-    for (const l of linhas) {
-      await tx.query(
-        `INSERT INTO itens_pedido (pedido_id, prato_id, nome, preco_centavos, quantidade, observacao, adicionais)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [pedido.id, l.prato_id, l.nome, l.preco_centavos, l.quantidade, l.observacao, l.adicionais],
+    // Um pedido por fila: a cozinha não vê a cerveja, e o bar não vê a batata.
+    // Os pedidos do mesmo envio têm a mesma hora (now() da transação).
+    const pedidoIds: number[] = [];
+    for (const destino of DESTINOS) {
+      const daFila = linhas.filter((l) => l.destino === destino);
+      if (daFila.length === 0) continue;
+      const [pedido] = await tx.query<{ id: number }>(
+        "INSERT INTO pedidos (sessao_id, nome_cliente, observacao, status, destino) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [sessao.id, entrada.nomeCliente ?? "", entrada.observacao ?? "", status, destino],
       );
+      pedidoIds.push(pedido.id);
+      for (const l of daFila) {
+        await tx.query(
+          `INSERT INTO itens_pedido (pedido_id, prato_id, nome, preco_centavos, quantidade, observacao, adicionais)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [pedido.id, l.prato_id, l.nome, l.preco_centavos, l.quantidade, l.observacao, l.adicionais],
+        );
+      }
     }
-    return { pedidoId: pedido.id, sessaoId: sessao.id, status };
+    return { pedidoId: pedidoIds[0], pedidoIds, sessaoId: sessao.id, status };
   });
 }
 
+export const DESTINOS: Destino[] = ["cozinha", "bar"];
+
 type LinhaItem = {
   prato_id: number;
+  destino: Destino;
   nome: string;
   quantidade: number;
   observacao: string;
@@ -169,13 +184,15 @@ function assinatura(itens: Pick<LinhaItem, "prato_id" | "quantidade" | "observac
  * tempo também caem aqui. O pedido recusado não conta.
  */
 async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrada, linhas: LinhaItem[]) {
-  const recentes = await tx.query<{ id: number; nome_cliente: string; observacao: string; repetido: boolean }>(
-    `SELECT id, nome_cliente, observacao, criado_em > now() - make_interval(secs => $2) AS repetido
+  const recentes = await tx.query<{ id: number; nome_cliente: string; observacao: string; repetido: boolean; envio: string }>(
+    `SELECT id, nome_cliente, observacao, criado_em > now() - make_interval(secs => $2) AS repetido,
+            criado_em::text AS envio
        FROM pedidos
       WHERE sessao_id = $1 AND status <> 'recusado' AND criado_em > now() - interval '1 minute'`,
     [sessaoId, SEGUNDOS_PEDIDO_REPETIDO],
   );
-  if (recentes.length >= MAX_PEDIDOS_POR_MINUTO) {
+  // Conta envios, não pedidos: comida e bebida do mesmo envio viram dois pedidos.
+  if (new Set(recentes.map((p) => p.envio)).size >= MAX_PEDIDOS_POR_MINUTO) {
     throw new ErroDeNegocio("Muitos pedidos seguidos nesta mesa. Espere um minuto ou chame o garçom.", 429);
   }
   const candidatos = recentes.filter(
@@ -187,8 +204,10 @@ async function conferirRepeticao(tx: Db, sessaoId: number, entrada: PedidoEntrad
     [candidatos.map((p) => p.id)],
   );
   const novo = assinatura(linhas);
-  for (const p of candidatos) {
-    if (assinatura(itens.filter((i) => i.pedido_id === p.id)) === novo) {
+  // Compara envio com envio (juntando a parte da cozinha e a do bar).
+  for (const envio of new Set(candidatos.map((p) => p.envio))) {
+    const ids = candidatos.filter((p) => p.envio === envio).map((p) => p.id);
+    if (assinatura(itens.filter((i) => ids.includes(i.pedido_id))) === novo) {
       throw new ErroDeNegocio("Esse pedido acabou de ser enviado. Confira os pedidos da mesa antes de mandar de novo.", 409);
     }
   }
@@ -228,12 +247,13 @@ export type PedidoVisao = {
   nome_cliente: string;
   status: StatusPedido;
   criado_em: string;
+  destino?: Destino;
   itens: { nome: string; quantidade: number; observacao: string; adicionais: string }[];
 };
 
 export async function pedidosDaSessao(db: Db, sessaoId: number): Promise<PedidoVisao[]> {
   const pedidos = await db.query<Omit<PedidoVisao, "itens">>(
-    "SELECT id, nome_cliente, status, criado_em FROM pedidos WHERE sessao_id = $1 ORDER BY id",
+    "SELECT id, nome_cliente, status, criado_em, destino FROM pedidos WHERE sessao_id = $1 ORDER BY id",
     [sessaoId],
   );
   return anexarItens(db, pedidos);

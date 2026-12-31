@@ -14,7 +14,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
 - [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
 - [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
-- [ ] Fila do bar separada da cozinha (categoria marcada como "bar").
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
@@ -29,6 +28,9 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
 - [ ] Aviso visual piscando na tela da cozinha quando chega pedido e o som está desligado.
 - [ ] Manter a tela da cozinha acesa (Wake Lock) enquanto o painel está aberto.
+- [ ] Destino por prato, além do da categoria (ex.: caipirinha na categoria Petiscos indo para o bar).
+- [ ] Garçom levar comida e bebida juntas: aviso "a bebida da mesa 3 já está pronta" na tela da cozinha.
+- [ ] Mais filas configuráveis (ex.: sobremesas, churrasqueira), não só cozinha e bar.
 - [ ] Adicionais diferentes por unidade no carrinho (hoje os adicionais marcados valem para todas as unidades do mesmo prato).
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
 - [ ] Editar nome e preço de um adicional sem apagar e criar de novo; reordenar adicionais.
@@ -61,6 +63,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: fila do bar separada da cozinha. Cada categoria diz para onde vão os pedidos (cozinha ou bar); um envio com comida e bebida vira dois pedidos, um em cada fila, com a conta junta. Tela "Bar" na equipe. O garçom vê se o pronto é prato ou bebida.
 - 30/12/2026: folhas do cardápio (detalhe do prato e carrinho) acessíveis: o foco entra, o Tab não sai, Esc fecha e o foco volta ao botão que abriu. Botão "Ligar o som dos avisos" na cozinha e no garçom. Esquema do banco aplicado com trava, para várias instâncias subirem juntas.
 - 30/12/2026: adicionais por prato (ex.: cheddar e bacon) com preço: o dono cria, pausa e apaga; o cliente marca no detalhe do prato; o preço soma no item; a cozinha vê o adicional em destaque; o pedido guarda o nome e o preço da hora. Corpo JSON das rotas públicas com teto de 64 KB.
 - 30/12/2026: o mesmo pedido mandado de novo em 10 segundos é barrado como clique duplo (vale para cliente e garçom), e uma mesa não passa de 8 pedidos por minuto. O botão de enviar fica travado até a tela seguinte abrir. O garçom vê o que a mesa já pediu e o total antes de lançar mais.

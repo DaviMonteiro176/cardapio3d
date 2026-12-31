@@ -86,7 +86,10 @@ export default function AcompanharMesa({ token }: { token: string }) {
             {pedidos.map((p) => (
               <div key={p.id} className="cartao">
                 <div className="linha">
-                  <strong>{p.nome_cliente || "Pedido"}</strong>
+                  <strong>
+                    {p.nome_cliente || "Pedido"}
+                    {p.destino === "bar" && <span className="suave pequeno"> · bar</span>}
+                  </strong>
                   <span className={`selo ${CLASSE_STATUS[p.status] ?? ""}`}>{NOMES_STATUS[p.status] ?? p.status}</span>
                 </div>
                 <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>

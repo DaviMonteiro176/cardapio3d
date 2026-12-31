@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const AREAS = [
   { href: "cozinha", nome: "Cozinha", texto: "Fila de pedidos para preparar." },
+  { href: "bar", nome: "Bar", texto: "Fila das bebidas e do que mais o dono mandar para o bar." },
   { href: "garcom", nome: "Garçom", texto: "Mesas, aprovações, pratos prontos e chamados." },
   { href: "caixa", nome: "Caixa", texto: "Contas abertas e fechamento das mesas." },
   { href: "cardapio", nome: "Cardápio", texto: "Pratos, preços e o que acabou." },

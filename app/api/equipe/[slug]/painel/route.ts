@@ -5,7 +5,13 @@ import { exigirEquipe, respostaDeErro } from "@/lib/servidor";
 
 export const dynamic = "force-dynamic";
 
-const PAINEIS = { cozinha: painelCozinha, garcom: painelGarcom, caixa: painelCaixa, dono: painelDono };
+const PAINEIS = {
+  cozinha: painelCozinha,
+  bar: (db: Parameters<typeof painelCozinha>[0], id: number) => painelCozinha(db, id, "bar"),
+  garcom: painelGarcom,
+  caixa: painelCaixa,
+  dono: painelDono,
+};
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {

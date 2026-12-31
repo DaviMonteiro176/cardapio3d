@@ -20,7 +20,7 @@ type PratoSemente = {
   adicionais?: [string, number][];
 };
 
-const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
+const CARDAPIO: { categoria: string; destino?: "bar"; pratos: PratoSemente[] }[] = [
   {
     categoria: "Petiscos",
     pratos: [
@@ -41,6 +41,7 @@ const CARDAPIO: { categoria: string; pratos: PratoSemente[] }[] = [
   },
   {
     categoria: "Bebidas",
+    destino: "bar",
     pratos: [
       { nome: "Suco de laranja", descricao: "Copo de 400 ml.", preco: 900 },
       { nome: "Refrigerante lata", descricao: "350 ml.", preco: 700 },
@@ -64,8 +65,8 @@ export async function semearDemo(db: Db): Promise<void> {
     let ordemCat = 0;
     for (const bloco of CARDAPIO) {
       const [c] = await tx.query<{ id: number }>(
-        "INSERT INTO categorias (restaurante_id, nome, ordem) VALUES ($1, $2, $3) RETURNING id",
-        [r.id, bloco.categoria, ordemCat++],
+        "INSERT INTO categorias (restaurante_id, nome, ordem, destino) VALUES ($1, $2, $3, $4) RETURNING id",
+        [r.id, bloco.categoria, ordemCat++, bloco.destino ?? "cozinha"],
       );
       let ordem = 0;
       for (const p of bloco.pratos) {

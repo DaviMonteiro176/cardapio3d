@@ -119,6 +119,20 @@ CREATE INDEX IF NOT EXISTS adicionais_por_prato ON adicionais (prato_id);
 -- O preço do item (preco_centavos) já inclui os adicionais.
 ALTER TABLE itens_pedido ADD COLUMN IF NOT EXISTS adicionais TEXT NOT NULL DEFAULT '';
 
+-- Fila do bar: a categoria diz para onde vão os pratos dela, e o pedido guarda a fila.
+-- Um pedido do cliente com comida e bebida vira dois pedidos, um em cada fila.
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS destino TEXT NOT NULL DEFAULT 'cozinha';
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS destino TEXT NOT NULL DEFAULT 'cozinha';
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'categorias_destino_valido') THEN
+    ALTER TABLE categorias ADD CONSTRAINT categorias_destino_valido CHECK (destino IN ('cozinha','bar'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pedidos_destino_valido') THEN
+    ALTER TABLE pedidos ADD CONSTRAINT pedidos_destino_valido CHECK (destino IN ('cozinha','bar'));
+  END IF;
+END $$;
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

@@ -88,6 +88,65 @@ describe("primeiro pedido de uma mesa vazia", () => {
   });
 });
 
+describe("fila do bar", () => {
+  it("comida vai para a cozinha e bebida para o bar, com a conta junta", async () => {
+    const r = await pedir("demo-mesa-1", [["Tropeiro", 1], ["Cerveja 600 ml", 2], ["Suco de laranja", 1]]);
+    expect(r.pedidoIds).toHaveLength(2);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const cozinha = await painelCozinha(db, restauranteId);
+    const bar = await painelCozinha(db, restauranteId, "bar");
+    expect(cozinha.pedidos.flatMap((p) => p.itens.map((i) => i.nome))).toEqual(["Tropeiro"]);
+    expect(bar.pedidos.flatMap((p) => p.itens.map((i) => i.nome)).sort()).toEqual(["Cerveja 600 ml", "Suco de laranja"]);
+    const situacao = await situacaoDaMesa(db, "demo-mesa-1");
+    expect(situacao.conta!.itens).toHaveLength(3);
+    // O bar marca pronto e o garçom vê que é bebida.
+    const pedidoBar = bar.pedidos[0].id;
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: pedidoBar, status: "pronto" });
+    const prontos = (await painelGarcom(db, restauranteId)).prontos;
+    expect(prontos.map((p) => p.destino)).toEqual(["bar"]);
+  });
+
+  it("só bebida não aparece na cozinha", async () => {
+    const r = await pedir("demo-mesa-2", [["Cerveja 600 ml", 1]]);
+    expect(r.pedidoIds).toHaveLength(1);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    expect((await painelCozinha(db, restauranteId)).pedidos).toHaveLength(0);
+    expect((await painelCozinha(db, restauranteId, "bar")).pedidos).toHaveLength(1);
+  });
+
+  it("o dono muda a fila de uma categoria, só para os próximos pedidos", async () => {
+    const [petiscos] = await db.query<{ id: number }>("SELECT id FROM categorias WHERE nome = 'Petiscos'");
+    const antes = await pedir("demo-mesa-3", [["Batata frita", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: antes.sessaoId });
+    await executarAcao(db, restauranteId, { acao: "destino_categoria", categoriaId: petiscos.id, destino: "bar" });
+    await pedir("demo-mesa-3", [["Pastel de angu", 1]]);
+    expect((await painelCozinha(db, restauranteId)).pedidos.flatMap((p) => p.itens.map((i) => i.nome))).toEqual(["Batata frita"]);
+    expect((await painelCozinha(db, restauranteId, "bar")).pedidos.flatMap((p) => p.itens.map((i) => i.nome))).toEqual([
+      "Pastel de angu",
+    ]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "destino_categoria", categoriaId: petiscos.id, destino: "copa" }),
+    ).rejects.toThrow(/cozinha ou bar/);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(
+      executarAcao(db, outro.id, { acao: "destino_categoria", categoriaId: petiscos.id, destino: "cozinha" }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("envio com comida e bebida repetido conta como clique duplo, e conta um envio só no limite", async () => {
+    await pedir("demo-mesa-4", [["Tropeiro", 1], ["Cerveja 600 ml", 1]]);
+    await expect(pedir("demo-mesa-4", [["Cerveja 600 ml", 1], ["Tropeiro", 1]])).rejects.toMatchObject({ status: 409 });
+    // Só a cerveja de novo não é repetição do envio misto.
+    await pedir("demo-mesa-4", [["Cerveja 600 ml", 1]]);
+    for (const n of ["B", "C", "D", "E", "F"]) await pedir("demo-mesa-4", [["Tropeiro", 1], ["Suco de laranja", 1]], n);
+    // Até 8 envios passam, mesmo virando 15 pedidos; o 9º envio não.
+    await pedir("demo-mesa-4", [["Tropeiro", 1], ["Suco de laranja", 1]], "G");
+    await expect(pedir("demo-mesa-4", [["Tropeiro", 1]], "H")).rejects.toMatchObject({ status: 429 });
+  });
+});
+
 describe("pedido repetido e enxurrada", () => {
   it("o mesmo pedido de novo em poucos segundos é barrado como clique duplo", async () => {
     const r = await pedir("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 2]]);
@@ -196,9 +255,12 @@ describe("cozinha e garçom", () => {
       mesa: 5,
       itens: [{ pratoId: pratos["Cerveja 600 ml"], quantidade: 2 }],
     });
+    // A batata vai para a cozinha e a cerveja para o bar, as duas já aprovadas.
     const cozinha = await painelCozinha(db, restauranteId);
-    expect(cozinha.pedidos.filter((p) => p.mesa === 5)).toHaveLength(2);
-    expect(cozinha.pedidos.every((p) => p.status === "recebido")).toBe(true);
+    const bar = await painelCozinha(db, restauranteId, "bar");
+    expect(cozinha.pedidos.filter((p) => p.mesa === 5).map((p) => p.itens[0].nome)).toEqual(["Batata frita"]);
+    expect(bar.pedidos.filter((p) => p.mesa === 5).map((p) => p.itens[0].nome)).toEqual(["Cerveja 600 ml"]);
+    expect([...cozinha.pedidos, ...bar.pedidos].every((p) => p.status === "recebido")).toBe(true);
   });
 
   it("garçom não lança pedido em mesa de outro restaurante nem em mesa inexistente", async () => {

@@ -256,6 +256,17 @@ export default function PainelCardapio({ slug }: { slug: string }) {
               ocupado={ocupado}
               mover={(direcao) => agir({ acao: "mover_categoria", categoriaId: c.id, direcao })}
             />
+            <label className="pequeno suave" style={{ display: "inline-flex", gap: 6, alignItems: "center", marginLeft: 8 }}>
+              Os pedidos vão para
+              <select
+                value={c.destino}
+                disabled={ocupado}
+                onChange={(e) => agir({ acao: "destino_categoria", categoriaId: c.id, destino: e.target.value })}
+              >
+                <option value="cozinha">a cozinha</option>
+                <option value="bar">o bar</option>
+              </select>
+            </label>
             {c.pratos.every((p) => p.arquivado) && (
               <p className="suave pequeno">
                 Nenhum prato nesta categoria. Ela não aparece para o cliente.{" "}

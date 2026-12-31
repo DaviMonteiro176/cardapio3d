@@ -13,9 +13,10 @@ const PROXIMO: Record<string, { status: string; rotulo: string }> = {
   preparando: { status: "pronto", rotulo: "Marcar como pronto" },
 };
 
-export default function PainelCozinha({ slug }: { slug: string }) {
+/** Fila de preparo. A mesma tela serve à cozinha e ao bar. */
+export default function PainelCozinha({ slug, destino = "cozinha" }: { slug: string; destino?: "cozinha" | "bar" }) {
   const { dados, erro, semConexao, atualizar } = useConsultaPeriodica<{ pedidos: PedidoCozinha[] }>(
-    `/api/equipe/${slug}/painel?visao=cozinha`,
+    `/api/equipe/${slug}/painel?visao=${destino}`,
     3000,
   );
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
@@ -39,7 +40,7 @@ export default function PainelCozinha({ slug }: { slug: string }) {
       </p>
       {semConexao && <p className="aviso">Sem conexão com o servidor. Os pedidos novos podem não aparecer até voltar.</p>}
       {(erro || erroAcao) && <p className="erro">{erro ?? erroAcao}</p>}
-      <h2>Para preparar ({pedidos.length})</h2>
+      <h2>{destino === "bar" ? "Bar: para preparar" : "Para preparar"} ({pedidos.length})</h2>
       {dados && pedidos.length === 0 && <p className="suave">Nenhum pedido na fila.</p>}
       <div className="grade">
         {pedidos.map((p) => (

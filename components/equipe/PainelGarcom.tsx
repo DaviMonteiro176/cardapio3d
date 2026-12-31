@@ -22,7 +22,7 @@ function parada(m: MesaGarcom): boolean {
   return m.sessao_status === "aberta" && mesaParada(m.ultimo_pedido_em, m.chamados.includes("conta"));
 }
 type Chamado = { id: number; tipo: string; criado_em: string; mesa: number; sessao_id: number };
-type PedidoGarcom = PedidoVisao & { mesa: number; sessao_id: number };
+type PedidoGarcom = PedidoVisao & { mesa: number; sessao_id: number; destino: "cozinha" | "bar" };
 type Dados = { mesas: MesaGarcom[]; chamados: Chamado[]; aprovacoes: PedidoGarcom[]; prontos: PedidoGarcom[] };
 
 function classeMesa(m: MesaGarcom): string {
@@ -114,7 +114,7 @@ export default function PainelGarcom({ slug }: { slug: string }) {
           {dados.prontos.map((p) => (
             <div key={`p${p.id}`} className="cartao">
               <div className="linha">
-                <strong>Mesa {p.mesa}: prato pronto</strong>
+                <strong>Mesa {p.mesa}: {p.destino === "bar" ? "bebida pronta no bar" : "prato pronto na cozinha"}</strong>
                 <span className="selo ok">Pronto</span>
               </div>
               <p className="pequeno">{p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(", ")}</p>

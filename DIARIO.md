@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 00h40 (rodada 13): fila do bar
+
+- Feito: colunas `categorias.destino` e `pedidos.destino` ('cozinha' ou 'bar', com CHECK criado só se ainda não existe). `criarPedido` separa o envio por fila e cria um pedido para cada; devolve `pedidoIds`. A demonstração manda Bebidas para o bar.
+- Feito: `painelCozinha(db, id, "bar")` e a visão `bar` no painel; página `/equipe/[slug]/bar` (a mesma tela da cozinha). O dono escolhe a fila de cada categoria no cardápio. O garçom vê "bebida pronta no bar" ou "prato pronto na cozinha", e o cliente vê "bar" no acompanhamento.
+- Revisão (pedidos): com o envio dividido em dois pedidos, o clique duplo e o limite por minuto quebrariam. Agora a comparação junta os pedidos do mesmo envio (mesma hora da transação) e o limite conta envios, não pedidos. Teste antigo ajustado: o pedido do garçom com batata e cerveja agora cai metade na cozinha e metade no bar.
+- Testes: 91 passando (4 novos), build e teste de fumaça ok.
+- Próximo: papéis da equipe com PINs separados (a cozinha e o bar não precisam ver o caixa).
+
 ## 30/12/2026, 21h40 (rodada 12): foco nas folhas, som dos avisos e trava do esquema
 
 - Feito: componente `Folha` (detalhe do prato e carrinho) com `aria-modal`, foco que entra ao abrir, Tab preso dentro (função `proximoFoco`, testada), Esc fecha, rolagem do fundo travada e foco devolvido ao botão que abriu.

@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
-import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type StatusPedido } from "./pedidos";
+import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type Destino, type StatusPedido } from "./pedidos";
 import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
@@ -20,7 +20,8 @@ export function podeAvancar(de: string, para: string): boolean {
   return (TRANSICOES[de] ?? []).includes(para as StatusPedido);
 }
 
-export async function painelCozinha(db: Db, restauranteId: number) {
+/** Fila de preparo: a da cozinha ou a do bar. */
+export async function painelCozinha(db: Db, restauranteId: number, destino: Destino = "cozinha") {
   const pedidos = await db.query<{
     id: number;
     status: StatusPedido;
@@ -34,9 +35,9 @@ export async function painelCozinha(db: Db, restauranteId: number) {
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.status IN ('recebido','preparando','pronto')
-        AND s.status IN ('aguardando_aprovacao','aberta')
+        AND s.status IN ('aguardando_aprovacao','aberta') AND p.destino = $2
       ORDER BY p.criado_em, p.id`,
-    [restauranteId],
+    [restauranteId, destino],
   );
   return { pedidos: await anexarItens(db, pedidos) };
 }
@@ -67,8 +68,16 @@ export async function painelGarcom(db: Db, restauranteId: number) {
       ORDER BY c.criado_em`,
     [restauranteId],
   );
-  const pedidos = await db.query<{ id: number; status: StatusPedido; nome_cliente: string; criado_em: string; mesa: number; sessao_id: number }>(
-    `SELECT p.id, p.status, p.nome_cliente, p.criado_em, m.numero AS mesa, p.sessao_id
+  const pedidos = await db.query<{
+    id: number;
+    status: StatusPedido;
+    nome_cliente: string;
+    criado_em: string;
+    mesa: number;
+    sessao_id: number;
+    destino: Destino;
+  }>(
+    `SELECT p.id, p.status, p.nome_cliente, p.criado_em, m.numero AS mesa, p.sessao_id, p.destino
        FROM pedidos p
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
@@ -295,6 +304,17 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (linhas.length === 0) throw naoEncontrado("Prato");
       return { ok: true, disponivel: linhas[0].disponivel };
+    }
+    case "destino_categoria": {
+      const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
+      if (a.destino !== "cozinha" && a.destino !== "bar") throw new ErroDeNegocio("Escolha cozinha ou bar.");
+      const linhas = await db.query(
+        "UPDATE categorias SET destino = $1 WHERE id = $2 AND restaurante_id = $3 RETURNING id",
+        [a.destino, categoriaId, restauranteId],
+      );
+      if (linhas.length === 0) throw naoEncontrado("Categoria");
+      // Vale para os próximos pedidos. Os que já estão numa fila ficam nela.
+      return { ok: true };
     }
     case "criar_adicional": {
       const pratoId = inteiroPositivo(a.pratoId, "Prato");
