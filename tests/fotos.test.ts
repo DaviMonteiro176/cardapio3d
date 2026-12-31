@@ -105,3 +105,22 @@ describe("foto do prato", () => {
     expect(nomeLocal("/api/arquivos/../segredo")).toBeNull();
   });
 });
+
+describe("redução da foto no navegador", async () => {
+  const { tamanhoReduzido, precisaReduzir, LADO_MAXIMO } = await import("@/components/equipe/reduzirFoto");
+
+  it("mantém a proporção e não aumenta foto pequena", () => {
+    expect(tamanhoReduzido(4032, 3024)).toEqual({ largura: LADO_MAXIMO, altura: 1200 });
+    expect(tamanhoReduzido(3024, 4032)).toEqual({ largura: 1200, altura: LADO_MAXIMO });
+    expect(tamanhoReduzido(800, 600)).toEqual({ largura: 800, altura: 600 });
+    expect(tamanhoReduzido(0, 600)).toEqual({ largura: 0, altura: 0 });
+  });
+
+  it("reduz o que é grande e converte o que não é JPG nem PNG", () => {
+    expect(precisaReduzir("image/jpeg", 300_000, 1200, 900)).toBe(false);
+    expect(precisaReduzir("image/jpeg", 4_000_000, 4032, 3024)).toBe(true);
+    expect(precisaReduzir("image/png", 200_000, 2000, 2000)).toBe(true);
+    expect(precisaReduzir("image/webp", 100_000, 800, 600)).toBe(true);
+    expect(precisaReduzir("image/heic", 100_000, 800, 600)).toBe(true);
+  });
+});

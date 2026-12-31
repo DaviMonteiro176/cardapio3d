@@ -18,12 +18,13 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
-- [ ] Foto plana também para foto em WebP (converter para JPG no envio, já que o glTF puro não aceita WebP).
 - [ ] Recortar a foto em círculo no painel do dono, para a foto plana não mostrar o fundo da mesa nas bordas.
 - [ ] Tempo de preparo contando a partir da aprovação da mesa, não do pedido, para não somar a espera do garçom.
 - [ ] Vendas: fuso por restaurante (hoje é fixo em São Paulo) e comparar com o mesmo dia da semana anterior.
 - [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
 - [ ] Avisar o cliente quando um prato do carrinho guardado acabou, em vez de só tirar em silêncio.
+- [ ] Gerar uma miniatura menor (400 px) da foto para a lista do cardápio, e a grande só no detalhe do prato.
+- [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
 - [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
@@ -37,7 +38,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
 - [ ] Editar nome e preço de um adicional sem apagar e criar de novo; reordenar adicionais.
 - [ ] Vendas: adicionais mais pedidos e quanto rendem no dia.
-- [ ] Reduzir a foto no envio (largura máxima de 1200 px) direto no navegador, com canvas, para o cardápio abrir mais rápido no 4G.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
 - [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
 
@@ -65,6 +65,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: foto reduzida no navegador antes do envio (lado maior até 1600 px, em JPG), o que aceita foto de celular de mais de 3 MB e converte WebP e HEIC para JPG, que a foto plana em escala aceita. Número de conexões do banco configurável para a Vercel.
 - 31/12/2026: botão "Ajustar para X cm" que corrige o modelo 3D fora de escala (põe uma escala por cima da cena, sem mexer na geometria). Limite de tentativas de login guardado no banco, valendo para todos os servidores.
 - 31/12/2026: o dono vê a medida do modelo 3D (calculada do arquivo GLB, com as escalas dos nós) ao lado do diâmetro cadastrado, com aviso de fora de escala e prévia do 3D no painel. Tempo do aviso de mesa parada escolhido pelo dono (de 30 minutos a 3 horas, ou desligado).
 - 31/12/2026: dia de trabalho que vira às 5h (o dono escolhe de meia-noite a 12h), para a madrugada do bar contar no dia anterior. Planilha do dia em CSV para o Excel. Carrinho do cliente guardado na aba, para não sumir quando ele vai em "Acompanhar" e volta.

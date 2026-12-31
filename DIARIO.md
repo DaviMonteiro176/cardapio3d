@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 15h40 (rodada 18): foto reduzida no navegador
+
+- Feito: `components/equipe/reduzirFoto.ts` abre a foto com `createImageBitmap` (respeitando a rotação do celular), reduz o lado maior para até 1600 px e salva em JPG 85% com fundo branco. Foto pequena em JPG ou PNG vai como está; WebP e HEIC (quando o navegador abre) viram JPG. Se o navegador não abrir a imagem, manda a original e o servidor decide.
+- Antes, a foto de um iPhone (uns 4 MB) era recusada por passar de 3 MB; agora vira algumas centenas de KB. O campo aceita qualquer imagem.
+- Revisão (banco): o Postgres de produção abria 5 conexões fixas por instância. Na Vercel, com várias instâncias, isso esgota o limite do Supabase. Agora `DB_MAX_CONEXOES` define o número (de 1 a 20) e conexões paradas fecham em 20 s; o `.env.example` explica o uso do pooler na porta 6543.
+- Testes: 113 passando (2 novos), build e teste de fumaça ok. A redução em si (canvas) só roda no navegador e ainda não foi vista funcionando; entra no teste de interface quando o Playwright for liberado.
+- Próximo: miniatura menor para a lista do cardápio; endereço do cliente confiável atrás da Vercel.
+
 ## 31/12/2026, 12h40 (rodada 17): corrigir escala do 3D e limite de login no banco
 
 - Feito: `reescalarGlb` em `lib/medida.ts` reescreve só o bloco JSON do GLB, pondo um nó com a escala por cima das raízes da cena (o bloco binário fica igual, byte a byte). Ação `corrigir_escala`: lê o GLB enviado, calcula o fator para o maior lado bater com o diâmetro cadastrado, guarda o arquivo novo, atualiza a medida e apaga o antigo. Não mexe se já estiver em escala, e pede o diâmetro se faltar.

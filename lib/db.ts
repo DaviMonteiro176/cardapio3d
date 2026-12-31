@@ -75,7 +75,10 @@ async function criarBancoLocal(): Promise<Db> {
 
 async function criarBancoPostgres(url: string): Promise<Db> {
   const { default: postgres } = await import("postgres");
-  const sql = postgres(url, { max: 5, prepare: false });
+  // prepare: false porque o pooler do Supabase em modo transação não guarda comandos preparados.
+  // Na Vercel cada instância abre as suas conexões: com muitas instâncias, 5 cada esgota o banco.
+  const max = Math.min(20, Math.max(1, Number(process.env.DB_MAX_CONEXOES) || 5));
+  const sql = postgres(url, { max, prepare: false, idle_timeout: 20 });
   // Tipagem frouxa de propósito: o objeto de transação do `postgres` não tem `begin`.
   type Conexao = {
     unsafe: (text: string, params?: never[]) => Promise<unknown>;

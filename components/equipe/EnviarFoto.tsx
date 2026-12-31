@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { reduzirFoto } from "./reduzirFoto";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
@@ -22,14 +23,13 @@ export default function EnviarFoto({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  async function enviar(arquivo: File) {
+  async function enviar(original: File) {
     setErro(null);
-    if (arquivo.size > MAX_BYTES) {
-      setErro("A foto passa de 3 MB. Envie uma menor.");
-      return;
-    }
     setEnviando(true);
     try {
+      // Reduz antes de conferir o tamanho: a foto de 5 MB do celular vira umas centenas de KB.
+      const arquivo = await reduzirFoto(original);
+      if (arquivo.size > MAX_BYTES) throw new Error("A foto passa de 3 MB mesmo depois de reduzida. Envie uma menor.");
       const form = new FormData();
       form.append("pratoId", String(pratoId));
       form.append("foto", arquivo);
@@ -55,7 +55,7 @@ export default function EnviarFoto({
         <input
           ref={entrada}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           hidden
           onChange={(e) => e.target.files?.[0] && enviar(e.target.files[0])}
         />
