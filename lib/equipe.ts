@@ -9,6 +9,78 @@ import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type Destino, type StatusPedido } from "./pedidos";
 import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
+import { conferirPin, hashPin } from "./auth";
+import { ehPapel, pinValido, type Papel } from "./papeis";
+
+/** Descobre o papel pelo PIN: primeiro o do dono, depois os da equipe. Nulo se nenhum confere. */
+export async function entrarComPin(db: Db, restaurante: { id: number; pin_hash: string }, pin: string): Promise<Papel | null> {
+  if (conferirPin(pin, restaurante.pin_hash)) return "dono";
+  const pins = await db.query<{ papel: Papel; pin_hash: string }>(
+    "SELECT papel, pin_hash FROM pins_equipe WHERE restaurante_id = $1 ORDER BY papel",
+    [restaurante.id],
+  );
+  return pins.find((p) => conferirPin(pin, p.pin_hash))?.papel ?? null;
+}
+
+/**
+ * A sessão vale enquanto o PIN do papel não mudou depois do login.
+ * Trocar ou apagar o PIN do garçom tira do sistema quem entrou com o antigo.
+ */
+export async function sessaoAindaValida(db: Db, restauranteId: number, papel: Papel, emitidoEm: number): Promise<boolean> {
+  const linhas =
+    papel === "dono"
+      ? await db.query(
+          "SELECT 1 FROM restaurantes WHERE id = $1 AND date_trunc('milliseconds', pin_alterado_em) <= to_timestamp($2 / 1000.0)",
+          [restauranteId, emitidoEm],
+        )
+      : await db.query(
+          `SELECT 1 FROM pins_equipe
+            WHERE restaurante_id = $1 AND papel = $2 AND date_trunc('milliseconds', alterado_em) <= to_timestamp($3 / 1000.0)`,
+          [restauranteId, papel, emitidoEm],
+        );
+  return linhas.length > 0;
+}
+
+/** Quais papéis da equipe têm PIN. Nunca devolve o PIN nem o hash. */
+export async function painelPins(db: Db, restauranteId: number) {
+  const linhas = await db.query<{ papel: Papel; alterado_em: string }>(
+    "SELECT papel, alterado_em FROM pins_equipe WHERE restaurante_id = $1",
+    [restauranteId],
+  );
+  return {
+    papeis: (["garcom", "cozinha", "caixa"] as Papel[]).map((papel) => ({
+      papel,
+      tem_pin: linhas.some((l) => l.papel === papel),
+      alterado_em: linhas.find((l) => l.papel === papel)?.alterado_em ?? null,
+    })),
+  };
+}
+
+async function definirPin(db: Db, restauranteId: number, papel: unknown, pin: unknown) {
+  if (!ehPapel(papel)) throw new ErroDeNegocio("Papel inválido.");
+  if (!pinValido(pin)) throw new ErroDeNegocio("O PIN precisa ter de 6 a 8 números.");
+  return db.transaction(async (tx) => {
+    const [r] = await tx.query<{ pin_hash: string }>("SELECT pin_hash FROM restaurantes WHERE id = $1 FOR UPDATE", [restauranteId]);
+    if (!r) throw naoEncontrado("Restaurante");
+    // Dois papéis com o mesmo PIN: o login não saberia qual abrir.
+    const outros = await tx.query<{ papel: Papel; pin_hash: string }>(
+      "SELECT papel, pin_hash FROM pins_equipe WHERE restaurante_id = $1 AND papel <> $2",
+      [restauranteId, papel],
+    );
+    const hashes = [...outros.map((o) => o.pin_hash), ...(papel === "dono" ? [] : [r.pin_hash])];
+    if (hashes.some((h) => conferirPin(pin, h))) throw new ErroDeNegocio("Esse PIN já é de outro papel. Escolha outro.", 409);
+    if (papel === "dono") {
+      await tx.query("UPDATE restaurantes SET pin_hash = $1, pin_alterado_em = now() WHERE id = $2", [hashPin(pin), restauranteId]);
+    } else {
+      await tx.query(
+        `INSERT INTO pins_equipe (restaurante_id, papel, pin_hash) VALUES ($1, $2, $3)
+         ON CONFLICT (restaurante_id, papel) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, alterado_em = now()`,
+        [restauranteId, papel, hashPin(pin)],
+      );
+    }
+    return { ok: true, papel };
+  });
+}
 
 const TRANSICOES: Record<string, StatusPedido[]> = {
   recebido: ["preparando", "pronto", "recusado"],
@@ -304,6 +376,17 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (linhas.length === 0) throw naoEncontrado("Prato");
       return { ok: true, disponivel: linhas[0].disponivel };
+    }
+    case "definir_pin":
+      return definirPin(db, restauranteId, a.papel, a.pin);
+    case "remover_pin": {
+      if (!ehPapel(a.papel) || a.papel === "dono") throw new ErroDeNegocio("O PIN do dono pode ser trocado, não removido.");
+      const linhas = await db.query("DELETE FROM pins_equipe WHERE restaurante_id = $1 AND papel = $2 RETURNING papel", [
+        restauranteId,
+        a.papel,
+      ]);
+      if (linhas.length === 0) throw naoEncontrado("PIN");
+      return { ok: true };
     }
     case "destino_categoria": {
       const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");

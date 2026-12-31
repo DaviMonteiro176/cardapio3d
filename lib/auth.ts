@@ -2,9 +2,10 @@
  * Login da equipe por PIN do restaurante.
  *
  * O PIN é guardado com scrypt e sal. A sessão da equipe é um cookie assinado
- * com HMAC (SESSION_SECRET), no formato `restauranteId.expiraEm.assinatura`.
+ * com HMAC (SESSION_SECRET), no formato `restauranteId.papel.expiraEm.assinatura`.
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { ehPapel, type Papel } from "./papeis";
 
 export const COOKIE_EQUIPE = "cardapio_equipe";
 const DURACAO_MS = 1000 * 60 * 60 * 16; // um turno longo
@@ -35,24 +36,28 @@ function assinar(dados: string): string {
   return createHmac("sha256", segredo()).update(dados).digest("base64url");
 }
 
-export function criarTokenEquipe(restauranteId: number, agora = Date.now()): string {
-  const dados = `${restauranteId}.${agora + DURACAO_MS}`;
+export function criarTokenEquipe(restauranteId: number, papel: Papel, agora = Date.now()): string {
+  const dados = `${restauranteId}.${papel}.${agora + DURACAO_MS}`;
   return `${dados}.${assinar(dados)}`;
 }
 
-/** Devolve o id do restaurante se o token for válido e não tiver expirado. */
-export function lerTokenEquipe(token: string | undefined, agora = Date.now()): number | null {
+export type SessaoEquipe = { restauranteId: number; papel: Papel; emitidoEm: number };
+
+/** Lê o token da equipe. Nulo se a assinatura não confere ou se expirou. */
+export function lerTokenEquipe(token: string | undefined, agora = Date.now()): SessaoEquipe | null {
   if (!token) return null;
   const partes = token.split(".");
-  if (partes.length !== 3) return null;
-  const [id, expira, assinatura] = partes;
-  const dados = `${id}.${expira}`;
+  if (partes.length !== 4) return null;
+  const [id, papel, expira, assinatura] = partes;
+  const dados = `${id}.${papel}.${expira}`;
   const esperada = Buffer.from(assinar(dados));
   const recebida = Buffer.from(assinatura);
   if (esperada.length !== recebida.length || !timingSafeEqual(esperada, recebida)) return null;
-  if (Number(expira) < agora) return null;
+  const fim = Number(expira);
+  if (!Number.isFinite(fim) || fim < agora) return null;
   const n = Number(id);
-  return Number.isInteger(n) && n > 0 ? n : null;
+  if (!Number.isInteger(n) || n <= 0 || !ehPapel(papel)) return null;
+  return { restauranteId: n, papel, emitidoEm: fim - DURACAO_MS };
 }
 
 export const DURACAO_COOKIE_SEGUNDOS = DURACAO_MS / 1000;

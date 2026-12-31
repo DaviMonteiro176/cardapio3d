@@ -8,7 +8,7 @@ import { exigirEquipe, respostaDeErro } from "@/lib/servidor";
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params;
-    const { db, restaurante } = await exigirEquipe(slug);
+    const { db, restaurante } = await exigirEquipe(slug, "cardapio");
     const tamanho = Number(req.headers.get("content-length") ?? 0);
     if (tamanho > TAMANHO_MAXIMO_MODELO + 64 * 1024) throw new ErroDeNegocio("O modelo passa de 15 MB.", 413);
     let form: FormData;

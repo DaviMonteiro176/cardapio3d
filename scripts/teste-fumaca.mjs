@@ -155,6 +155,19 @@ try {
   const mesas = await req("GET", "/equipe/bar-demo/mesas");
   conferir("QR codes das 6 mesas", (mesas.texto.match(/<svg/g) ?? []).length === 6);
   conferir("acompanhamento abre", (await req("GET", "/m/demo-mesa-1/pedido")).status === 200);
+  conferir("tela do bar abre", (await req("GET", "/equipe/bar-demo/bar")).status === 200);
+  conferir("tela de PINs abre para o dono", (await req("GET", "/equipe/bar-demo/pins")).status === 200);
+
+  // Papéis: o dono cria o PIN da cozinha, e a cozinha só abre as filas.
+  const pinCozinha = await req("POST", "/api/equipe/bar-demo/acao", { acao: "definir_pin", papel: "cozinha", pin: "246810" });
+  conferir("dono cria PIN da cozinha", pinCozinha.status === 200, pinCozinha.texto);
+  conferir("PIN da cozinha entra", (await req("POST", "/api/equipe/bar-demo/login", { pin: "246810" })).json?.papel === "cozinha");
+  conferir("cozinha vê a fila", (await req("GET", "/api/equipe/bar-demo/painel?visao=cozinha")).status === 200);
+  conferir("cozinha não vê as vendas", (await req("GET", "/api/equipe/bar-demo/painel?visao=vendas")).status === 403);
+  conferir("cozinha não fecha conta", (await req("POST", "/api/equipe/bar-demo/acao", { acao: "fechar_conta", sessaoId: 1 })).status === 403);
+  conferir("cozinha não cria PIN", (await req("POST", "/api/equipe/bar-demo/acao", { acao: "definir_pin", papel: "caixa", pin: "135791" })).status === 403);
+  const caixaPelaCozinha = await req("GET", "/equipe/bar-demo/caixa");
+  conferir("página do caixa manda a cozinha de volta ao início", caixaPelaCozinha.status !== 200 || !caixaPelaCozinha.texto.includes("Contas"));
 } catch (e) {
   console.error(e);
   falhas++;

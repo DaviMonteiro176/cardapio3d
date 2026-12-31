@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { buscarRestaurantePorSlug } from "@/lib/equipe";
 import { restauranteLogado } from "@/lib/servidor";
+import { podeVer } from "@/lib/papeis";
 import LoginEquipe from "@/components/equipe/LoginEquipe";
 import NavEquipe from "@/components/equipe/NavEquipe";
 
@@ -16,7 +17,8 @@ const AREAS = [
   { href: "cardapio", nome: "Cardápio", texto: "Pratos, preços e o que acabou." },
   { href: "mesas", nome: "Mesas e QR codes", texto: "Cadastrar mesas e imprimir os QR codes." },
   { href: "vendas", nome: "Vendas do dia", texto: "Total, formas de pagamento, pratos mais pedidos e tempo de preparo." },
-];
+  { href: "pins", nome: "PINs da equipe", texto: "Um PIN para o garçom, outro para a cozinha e outro para o caixa." },
+] as const;
 
 export default async function PainelEquipe({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -38,9 +40,9 @@ export default async function PainelEquipe({ params }: { params: Promise<{ slug:
   }
   return (
     <main className="pagina-larga">
-      <NavEquipe slug={slug} nome={restaurante.nome} />
+      <NavEquipe slug={slug} nome={restaurante.nome} papel={logado.papel} />
       <div className="grade">
-        {AREAS.map((a) => (
+        {AREAS.filter((a) => podeVer(logado.papel, a.href)).map((a) => (
           <Link key={a.href} href={`/equipe/${slug}/${a.href}`} className="cartao" style={{ textDecoration: "none", color: "inherit" }}>
             <strong>{a.nome}</strong>
             <p className="suave pequeno" style={{ marginBottom: 0 }}>

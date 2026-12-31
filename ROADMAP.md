@@ -10,9 +10,10 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade média
 
-- [ ] Papéis da equipe (dono, garçom, cozinha, caixa) com PINs separados e telas limitadas a cada papel.
+- [ ] PIN por pessoa (Ana, garçonete) em vez de por papel, para saber quem aprovou, lançou ou fechou cada conta.
+- [ ] Registro das ações da equipe (quem fez o quê e quando), visível só para o dono.
+- [ ] Trocar o PIN 1234 da demonstração obrigatoriamente no primeiro acesso de um restaurante de verdade.
 - [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
-- [ ] PIN da equipe com 6 dígitos ou mais, e o dono troca o PIN pelo painel.
 - [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
@@ -63,6 +64,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: papéis da equipe com PINs separados (dono, garçom, cozinha e bar, caixa). Cada papel só abre as suas telas e só faz as suas ações (o servidor confere). O dono cria, troca e apaga os PINs pela tela "PINs"; PIN novo tem de 6 a 8 números; dois papéis não podem ter o mesmo PIN; trocar ou apagar um PIN derruba quem entrou com o antigo.
 - 31/12/2026: fila do bar separada da cozinha. Cada categoria diz para onde vão os pedidos (cozinha ou bar); um envio com comida e bebida vira dois pedidos, um em cada fila, com a conta junta. Tela "Bar" na equipe. O garçom vê se o pronto é prato ou bebida.
 - 30/12/2026: folhas do cardápio (detalhe do prato e carrinho) acessíveis: o foco entra, o Tab não sai, Esc fecha e o foco volta ao botão que abriu. Botão "Ligar o som dos avisos" na cozinha e no garçom. Esquema do banco aplicado com trava, para várias instâncias subirem juntas.
 - 30/12/2026: adicionais por prato (ex.: cheddar e bacon) com preço: o dono cria, pausa e apaga; o cliente marca no detalhe do prato; o preço soma no item; a cozinha vê o adicional em destaque; o pedido guarda o nome e o preço da hora. Corpo JSON das rotas públicas com teto de 64 KB.

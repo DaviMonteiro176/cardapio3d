@@ -133,6 +133,17 @@ BEGIN
   END IF;
 END $$;
 
+-- PINs dos papéis da equipe (garçom, cozinha, caixa). O do dono é restaurantes.pin_hash.
+-- "alterado_em" derruba as sessões abertas com o PIN antigo.
+CREATE TABLE IF NOT EXISTS pins_equipe (
+  restaurante_id  INTEGER NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE,
+  papel           TEXT NOT NULL CHECK (papel IN ('garcom','cozinha','caixa')),
+  pin_hash        TEXT NOT NULL,
+  alterado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (restaurante_id, papel)
+);
+ALTER TABLE restaurantes ADD COLUMN IF NOT EXISTS pin_alterado_em TIMESTAMPTZ NOT NULL DEFAULT '2000-01-01';
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

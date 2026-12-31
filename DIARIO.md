@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 03h40 (rodada 14): papéis da equipe
+
+- Feito: `lib/papeis.ts` com as telas (`podeVer`) e as ações (`podeFazer`) de cada papel. Garçom: aprovar, recusar, lançar, entregar, atender chamado. Cozinha e bar: avançar pedido e marcar o que acabou. Caixa: fechar conta e atender chamado. Dono: tudo.
+- Feito: tabela `pins_equipe` (garçom, cozinha, caixa) e `restaurantes.pin_alterado_em`. O login descobre o papel pelo PIN; o cookie agora leva o papel (`id.papel.expira.assinatura`) e a sessão só vale se o PIN do papel não mudou depois do login. Os cookies antigos, de 3 partes, deixam de valer (é preciso entrar de novo).
+- Feito: as rotas de painel, ação, foto e modelo conferem o papel (403); as páginas mandam de volta ao início quem não pode abrir. Menu e início mostram só as telas do papel, com o nome do papel ao lado de "Sair". Tela "PINs" para o dono.
+- Revisão (equipe): `exigirEquipe` só olhava o restaurante; qualquer pessoa com o PIN fazia tudo, inclusive mudar preço e fechar conta. Coberto acima. Teste de fumaça ganhou 9 conferências de papéis pelas rotas de verdade.
+- Testes: 98 passando (7 novos), build e teste de fumaça ok.
+- Próximo: revisão das telas do cliente; ideias novas no ROADMAP (PIN por pessoa, registro de ações).
+
 ## 31/12/2026, 00h40 (rodada 13): fila do bar
 
 - Feito: colunas `categorias.destino` e `pedidos.destino` ('cozinha' ou 'bar', com CHECK criado só se ainda não existe). `criarPedido` separa o envio por fila e cria um pedido para cada; devolve `pedidoIds`. A demonstração manda Bebidas para o bar.

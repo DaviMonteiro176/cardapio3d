@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { NOMES_PAPEL, podeVer, type Papel } from "@/lib/papeis";
 
 const LINKS = [
   ["cozinha", "Cozinha"],
@@ -11,9 +12,10 @@ const LINKS = [
   ["cardapio", "Cardápio"],
   ["mesas", "Mesas"],
   ["vendas", "Vendas"],
+  ["pins", "PINs"],
 ] as const;
 
-export default function NavEquipe({ slug, nome }: { slug: string; nome: string }) {
+export default function NavEquipe({ slug, nome, papel }: { slug: string; nome: string; papel: Papel }) {
   const caminho = usePathname();
   const router = useRouter();
 
@@ -31,10 +33,13 @@ export default function NavEquipe({ slug, nome }: { slug: string; nome: string }
             {nome}
           </Link>
         </h1>
-        <button onClick={sair}>Sair</button>
+        <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span className="selo">{NOMES_PAPEL[papel]}</span>
+          <button onClick={sair}>Sair</button>
+        </span>
       </div>
       <nav className="abas" aria-label="Áreas da equipe">
-        {LINKS.map(([href, rotulo]) => {
+        {LINKS.filter(([href]) => podeVer(papel, href)).map(([href, rotulo]) => {
           const ativo = caminho?.endsWith(`/${href}`);
           return (
             <Link

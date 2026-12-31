@@ -18,7 +18,7 @@ async function enderecoBase(): Promise<string> {
 
 export default async function PaginaMesas({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const logado = await restauranteLogado(slug);
+  const logado = await restauranteLogado(slug, "mesas");
   if (!logado) redirect(`/equipe/${slug}`);
   const { db, restaurante } = logado;
   const mesas = await db.query<{ numero: number; token: string }>(
@@ -35,7 +35,7 @@ export default async function PaginaMesas({ params }: { params: Promise<{ slug: 
   return (
     <main className="pagina-larga">
       <div className="nao-imprimir">
-        <NavEquipe slug={slug} nome={restaurante.nome} />
+        <NavEquipe slug={slug} nome={restaurante.nome} papel={logado.papel} />
         <div className="linha" style={{ alignItems: "center", marginBottom: 12 }}>
           <NovaMesa slug={slug} />
           <BotaoImprimir />

@@ -51,9 +51,11 @@ describe("login da equipe", () => {
 
   it("aceita token válido e recusa adulterado ou vencido", () => {
     const agora = Date.now();
-    const token = criarTokenEquipe(7, agora);
-    expect(lerTokenEquipe(token, agora)).toBe(7);
+    const token = criarTokenEquipe(7, "garcom", agora);
+    expect(lerTokenEquipe(token, agora)).toEqual({ restauranteId: 7, papel: "garcom", emitidoEm: agora });
     expect(lerTokenEquipe(token.replace(/^7\./, "8."), agora)).toBeNull();
+    // Trocar o papel no cookie quebra a assinatura.
+    expect(lerTokenEquipe(token.replace(".garcom.", ".dono."), agora)).toBeNull();
     expect(lerTokenEquipe(token, agora + 1000 * 60 * 60 * 17)).toBeNull();
     expect(lerTokenEquipe(undefined)).toBeNull();
     expect(lerTokenEquipe("a.b")).toBeNull();

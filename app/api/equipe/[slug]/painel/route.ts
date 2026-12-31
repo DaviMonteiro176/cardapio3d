@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { painelCaixa, painelCozinha, painelDono, painelGarcom, vendasDoDia } from "@/lib/equipe";
+import { painelCaixa, painelCozinha, painelDono, painelGarcom, painelPins, vendasDoDia } from "@/lib/equipe";
+import type { Area } from "@/lib/papeis";
 import { ErroDeNegocio } from "@/lib/erros";
 import { exigirEquipe, respostaDeErro } from "@/lib/servidor";
 
@@ -11,14 +12,28 @@ const PAINEIS = {
   garcom: painelGarcom,
   caixa: painelCaixa,
   dono: painelDono,
+  pins: painelPins,
+};
+
+/** Área que cada visão do painel exige. */
+const AREA_DA_VISAO: Record<string, Area> = {
+  cozinha: "cozinha",
+  bar: "bar",
+  garcom: "garcom",
+  caixa: "caixa",
+  dono: "cardapio",
+  pins: "pins",
+  vendas: "vendas",
 };
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params;
-    const { db, restaurante } = await exigirEquipe(slug);
     const busca = new URL(req.url).searchParams;
     const visao = busca.get("visao") ?? "";
+    const area = AREA_DA_VISAO[visao];
+    if (!area) throw new ErroDeNegocio("Painel desconhecido.");
+    const { db, restaurante } = await exigirEquipe(slug, area);
     if (visao === "vendas") return NextResponse.json(await vendasDoDia(db, restaurante.id, busca.get("data")));
     const painel = PAINEIS[visao as keyof typeof PAINEIS];
     if (!painel) throw new ErroDeNegocio("Painel desconhecido.");

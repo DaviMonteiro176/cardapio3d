@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { COOKIE_EQUIPE, conferirPin, criarTokenEquipe, DURACAO_COOKIE_SEGUNDOS } from "@/lib/auth";
+import { COOKIE_EQUIPE, criarTokenEquipe, DURACAO_COOKIE_SEGUNDOS } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { buscarRestaurantePorSlug } from "@/lib/equipe";
+import { buscarRestaurantePorSlug, entrarComPin } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
 import { acertoDeLogin, falhaDeLogin, loginBloqueado } from "@/lib/limite";
 import { lerJson, respostaDeErro } from "@/lib/servidor";
@@ -16,13 +16,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const pin = typeof corpo?.pin === "string" ? corpo.pin : "";
     const db = await getDb();
     const restaurante = await buscarRestaurantePorSlug(db, slug);
-    if (!conferirPin(pin, restaurante.pin_hash)) {
+    const papel = await entrarComPin(db, restaurante, pin);
+    if (!papel) {
       falhaDeLogin(slug, ip);
       throw new ErroDeNegocio("PIN incorreto.", 401);
     }
     acertoDeLogin(slug, ip);
-    const res = NextResponse.json({ ok: true });
-    res.cookies.set(COOKIE_EQUIPE, criarTokenEquipe(restaurante.id), {
+    const res = NextResponse.json({ ok: true, papel });
+    res.cookies.set(COOKIE_EQUIPE, criarTokenEquipe(restaurante.id, papel), {
       httpOnly: true,
       sameSite: "lax",
       // Cookie seguro sempre que a conexão for HTTPS (direta ou atrás de proxy).
