@@ -6,7 +6,9 @@ import { chamar, criarPedido, situacaoDaMesa, validarPedido } from "@/lib/pedido
 import {
   buscarRestaurantePorSlug,
   executarAcao,
+  diaOperacional,
   hojeNoFuso,
+  vendasEmCsv,
   painelCaixa,
   painelCozinha,
   painelGarcom,
@@ -28,6 +30,9 @@ beforeEach(async () => {
   const cardapio = await buscarCardapio(db, restauranteId);
   pratos = Object.fromEntries(cardapio.flatMap((c) => c.pratos).map((p) => [p.nome, p.id]));
 });
+
+/** Dia de trabalho de agora, com a virada padrão às 5h. */
+const hoje = () => diaOperacional(new Date(), 5);
 
 async function pedir(token: string, itens: [string, number][], nome = "Ana") {
   return criarPedido(db, token, { nomeCliente: nome, itens: itens.map(([n, q]) => ({ pratoId: pratos[n], quantidade: q })) });
@@ -546,7 +551,7 @@ describe("vendas do dia", () => {
     const r = await pedir("demo-mesa-3", [["Batata frita", 1]]);
     await executarAcao(db, restauranteId, { acao: "recusar_mesa", sessaoId: r.sessaoId });
 
-    const v = await vendasDoDia(db, restauranteId, hojeNoFuso());
+    const v = await vendasDoDia(db, restauranteId, hoje());
     expect(v.total_centavos).toBe(21450);
     expect(v.mesas_fechadas).toBe(2);
     expect(v.ticket_medio_centavos).toBe(10725);
@@ -568,12 +573,43 @@ describe("vendas do dia", () => {
     const [outro] = await db.query<{ id: number }>(
       "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro', 'Outro', 'x:y') RETURNING id",
     );
-    expect((await vendasDoDia(db, outro.id, hojeNoFuso())).total_centavos).toBe(0);
+    expect((await vendasDoDia(db, outro.id, hoje())).total_centavos).toBe(0);
   });
 
   it("data inválida usa o dia de hoje", async () => {
-    expect((await vendasDoDia(db, restauranteId, "ontem")).data).toBe(hojeNoFuso());
+    expect((await vendasDoDia(db, restauranteId, "ontem")).data).toBe(hoje());
     expect(hojeNoFuso(new Date("2026-12-31T02:00:00Z"))).toBe("2026-12-30"); // 23h em São Paulo
+  });
+
+  it("o dia de trabalho vira às 5h: a madrugada conta no dia anterior", async () => {
+    // 1h de sábado em São Paulo (4h UTC) ainda é sexta; 6h de sábado já é sábado.
+    expect(diaOperacional(new Date("2027-01-02T04:00:00Z"), 5)).toBe("2027-01-01");
+    expect(diaOperacional(new Date("2027-01-02T09:00:00Z"), 5)).toBe("2027-01-02");
+    expect(diaOperacional(new Date("2027-01-02T04:00:00Z"), 0)).toBe("2027-01-02");
+
+    const r = await abrirEFechar("demo-mesa-1", [["Tropeiro", 1]], "pix");
+    // Leva a mesa para 1h da madrugada de 02/01 (horário de São Paulo).
+    await db.query("UPDATE sessoes_mesa SET fechada_em = '2027-01-02 04:00:00+00' WHERE id = $1", [r.sessaoId]);
+    await db.query("UPDATE pedidos SET criado_em = '2027-01-02 03:30:00+00', pronto_em = NULL WHERE sessao_id = $1", [r.sessaoId]);
+    expect((await vendasDoDia(db, restauranteId, "2027-01-01")).mesas_fechadas).toBe(1);
+    expect((await vendasDoDia(db, restauranteId, "2027-01-02")).mesas_fechadas).toBe(0);
+    // Com a virada à meia-noite, a mesma mesa vai para o dia 02.
+    await executarAcao(db, restauranteId, { acao: "definir_virada", hora: 0 });
+    const dia2 = await vendasDoDia(db, restauranteId, "2027-01-02");
+    expect(dia2.mesas_fechadas).toBe(1);
+    expect(dia2.hora_virada).toBe(0);
+    expect(dia2.pratos.map((p) => p.nome)).toEqual(["Tropeiro"]);
+    await expect(executarAcao(db, restauranteId, { acao: "definir_virada", hora: 13 })).rejects.toThrow(/0 a 12/);
+  });
+
+  it("planilha do dia sai em CSV para o Excel em português, sem fórmula escondida", async () => {
+    await abrirEFechar("demo-mesa-1", [["Tropeiro", 2]], "pix");
+    await db.query("UPDATE itens_pedido SET nome = '=HYPERLINK(\"x\")'");
+    const csv = vendasEmCsv(await vendasDoDia(db, restauranteId, hoje()));
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain('"Total recebido (R$)";"107,80"');
+    expect(csv).toContain('"Pix";"1";"107,80"');
+    expect(csv).toContain(`"'=HYPERLINK(""x"")";"2";"98,00"`);
   });
 
   it("pedido pronto de mesa já fechada sai das telas da cozinha e do garçom", async () => {

@@ -144,6 +144,15 @@ CREATE TABLE IF NOT EXISTS pins_equipe (
 );
 ALTER TABLE restaurantes ADD COLUMN IF NOT EXISTS pin_alterado_em TIMESTAMPTZ NOT NULL DEFAULT '2000-01-01';
 
+-- Hora em que o "dia" das vendas vira. Bar que fecha às 2h conta a madrugada no dia anterior.
+ALTER TABLE restaurantes ADD COLUMN IF NOT EXISTS hora_virada INTEGER NOT NULL DEFAULT 5;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'restaurantes_hora_virada_valida') THEN
+    ALTER TABLE restaurantes ADD CONSTRAINT restaurantes_hora_virada_valida CHECK (hora_virada BETWEEN 0 AND 12);
+  END IF;
+END $$;
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

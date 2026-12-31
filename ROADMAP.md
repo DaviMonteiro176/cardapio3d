@@ -20,9 +20,10 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
 - [ ] Foto plana também para foto em WebP (converter para JPG no envio, já que o glTF puro não aceita WebP).
 - [ ] Recortar a foto em círculo no painel do dono, para a foto plana não mostrar o fundo da mesa nas bordas.
-- [ ] Vendas: dia operacional que vira às 5h (bar que fecha de madrugada) e fuso por restaurante.
-- [ ] Vendas: comparar com a semana anterior e exportar o dia em planilha (CSV).
 - [ ] Tempo de preparo contando a partir da aprovação da mesa, não do pedido, para não somar a espera do garçom.
+- [ ] Vendas: fuso por restaurante (hoje é fixo em São Paulo) e comparar com o mesmo dia da semana anterior.
+- [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
+- [ ] Avisar o cliente quando um prato do carrinho guardado acabou, em vez de só tirar em silêncio.
 - [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
@@ -64,6 +65,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: dia de trabalho que vira às 5h (o dono escolhe de meia-noite a 12h), para a madrugada do bar contar no dia anterior. Planilha do dia em CSV para o Excel. Carrinho do cliente guardado na aba, para não sumir quando ele vai em "Acompanhar" e volta.
 - 31/12/2026: papéis da equipe com PINs separados (dono, garçom, cozinha e bar, caixa). Cada papel só abre as suas telas e só faz as suas ações (o servidor confere). O dono cria, troca e apaga os PINs pela tela "PINs"; PIN novo tem de 6 a 8 números; dois papéis não podem ter o mesmo PIN; trocar ou apagar um PIN derruba quem entrou com o antigo.
 - 31/12/2026: fila do bar separada da cozinha. Cada categoria diz para onde vão os pedidos (cozinha ou bar); um envio com comida e bebida vira dois pedidos, um em cada fila, com a conta junta. Tela "Bar" na equipe. O garçom vê se o pronto é prato ou bebida.
 - 30/12/2026: folhas do cardápio (detalhe do prato e carrinho) acessíveis: o foco entra, o Tab não sai, Esc fecha e o foco volta ao botão que abriu. Botão "Ligar o som dos avisos" na cozinha e no garçom. Esquema do banco aplicado com trava, para várias instâncias subirem juntas.

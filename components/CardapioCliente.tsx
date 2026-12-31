@@ -8,24 +8,9 @@ import { ehFotoPlana, modeloVerNaMesa, type Categoria, type Prato } from "@/lib/
 import { formatarReais } from "@/lib/dinheiro";
 import { enviar } from "./cliente-api";
 import Folha from "./Folha";
+import { nomesAdicionais, precoUnitario, restaurarCarrinho, type ItemCarrinho, type ItemSalvo } from "./carrinho";
 
 const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
-
-type ItemCarrinho = { prato: Prato; quantidade: number; observacao: string; adicionais: number[] };
-
-/** Preço de uma unidade com os adicionais marcados. */
-function precoUnitario(i: ItemCarrinho): number {
-  return i.prato.adicionais
-    .filter((a) => i.adicionais.includes(a.id))
-    .reduce((t, a) => t + a.preco_centavos, i.prato.preco_centavos);
-}
-
-function nomesAdicionais(i: ItemCarrinho): string {
-  return i.prato.adicionais
-    .filter((a) => i.adicionais.includes(a.id))
-    .map((a) => a.nome)
-    .join(", ");
-}
 
 type Props = {
   token: string;
@@ -77,6 +62,34 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   useEffect(() => {
     if (!modoGarcom) setNome(localStorage.getItem("cardapio_nome") ?? "");
   }, [modoGarcom]);
+
+  // O carrinho sobrevive a uma ida a "Acompanhar" e à volta (fica só nesta aba).
+  const chaveCarrinho = modoGarcom ? null : `carrinho_${token}`;
+  const [carregado, setCarregado] = useState(false);
+  useEffect(() => {
+    if (!chaveCarrinho) return setCarregado(true);
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(chaveCarrinho) ?? "[]");
+      setCarrinho(restaurarCarrinho(salvo, categorias));
+    } catch {
+      // Carrinho guardado ilegível: começa vazio.
+    }
+    setCarregado(true);
+  }, [chaveCarrinho, categorias]);
+  useEffect(() => {
+    if (!chaveCarrinho || !carregado) return;
+    const itens: ItemSalvo[] = [...carrinho.values()].map((i) => ({
+      pratoId: i.prato.id,
+      quantidade: i.quantidade,
+      observacao: i.observacao,
+      adicionais: i.adicionais,
+    }));
+    try {
+      sessionStorage.setItem(chaveCarrinho, JSON.stringify(itens));
+    } catch {
+      // Sem espaço ou modo privado: segue sem guardar.
+    }
+  }, [carrinho, chaveCarrinho, carregado]);
 
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
@@ -137,6 +150,8 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       }
       localStorage.setItem("cardapio_nome", nome.trim());
       await enviar(`/api/mesa/${token}/pedidos`, corpo);
+      // Apaga já o carrinho guardado: a tela troca antes de o efeito salvar o vazio.
+      if (chaveCarrinho) sessionStorage.removeItem(chaveCarrinho);
       setCarrinho(new Map());
       router.push(`/m/${token}/pedido`);
     } catch (e) {

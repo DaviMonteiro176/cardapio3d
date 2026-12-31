@@ -388,6 +388,12 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       if (linhas.length === 0) throw naoEncontrado("PIN");
       return { ok: true };
     }
+    case "definir_virada": {
+      const hora = Number(a.hora);
+      if (!Number.isInteger(hora) || hora < 0 || hora > 12) throw new ErroDeNegocio("Escolha uma hora de 0 a 12.");
+      await db.query("UPDATE restaurantes SET hora_virada = $1 WHERE id = $2", [hora, restauranteId]);
+      return { ok: true, hora_virada: hora };
+    }
     case "destino_categoria": {
       const categoriaId = inteiroPositivo(a.categoriaId, "Categoria");
       if (a.destino !== "cozinha" && a.destino !== "bar") throw new ErroDeNegocio("Escolha cozinha ou bar.");
@@ -641,8 +647,17 @@ export async function trocarModeloPrato(db: Db, restauranteId: number, pratoIdBr
 export const FUSO = "America/Sao_Paulo";
 
 export function hojeNoFuso(agora = new Date()): string {
+  return diaOperacional(agora, 0);
+}
+
+/**
+ * Dia de trabalho a que um instante pertence, no fuso do restaurante. Com a virada
+ * às 5h, a 1h da madrugada de sábado ainda conta como sexta.
+ */
+export function diaOperacional(agora: Date, horaVirada: number): string {
+  const deslocado = new Date(agora.getTime() - horaVirada * 60 * 60 * 1000);
   // en-CA formata como AAAA-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(deslocado);
 }
 
 /**
@@ -650,17 +665,21 @@ export function hojeNoFuso(agora = new Date()): string {
  * pagamento, pratos mais pedidos e tempo médio entre o pedido e o prato pronto.
  */
 export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unknown) {
-  const data = typeof dataBruta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dataBruta) ? dataBruta : hojeNoFuso();
+  const [cfg] = await db.query<{ hora_virada: number }>("SELECT hora_virada FROM restaurantes WHERE id = $1", [restauranteId]);
+  const virada = cfg?.hora_virada ?? 5;
+  const data = typeof dataBruta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dataBruta) ? dataBruta : diaOperacional(new Date(), virada);
   if (Number.isNaN(Date.parse(data))) throw new ErroDeNegocio("Data inválida.");
+  // O instante cai no dia de trabalho "data" quando, tirando a hora da virada, a data local é essa.
+  const noDia = (coluna: string) => `((${coluna} AT TIME ZONE '${FUSO}') - make_interval(hours => $3))::date = $2::date`;
 
   const porForma = await db.query<{ forma: string; mesas: number; total_centavos: number }>(
     `SELECT s.forma_pagamento AS forma, COUNT(*)::int AS mesas, COALESCE(SUM(s.total_pago_centavos), 0)::float8 AS total_centavos
        FROM sessoes_mesa s JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND s.status = 'fechada'
-        AND (s.fechada_em AT TIME ZONE '${FUSO}')::date = $2::date
+        AND ${noDia("s.fechada_em")}
       GROUP BY s.forma_pagamento
       ORDER BY total_centavos DESC`,
-    [restauranteId, data],
+    [restauranteId, data, virada],
   );
   const pratos = await db.query<{ nome: string; quantidade: number; total_centavos: number }>(
     `SELECT i.nome, SUM(i.quantidade)::int AS quantidade, SUM(i.quantidade * i.preco_centavos)::float8 AS total_centavos
@@ -669,23 +688,24 @@ export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unkn
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.status <> 'recusado' AND s.status <> 'recusada'
-        AND (p.criado_em AT TIME ZONE '${FUSO}')::date = $2::date
+        AND ${noDia("p.criado_em")}
       GROUP BY i.nome
       ORDER BY quantidade DESC, i.nome
       LIMIT 10`,
-    [restauranteId, data],
+    [restauranteId, data, virada],
   );
   const [preparo] = await db.query<{ minutos: number | null; pedidos: number }>(
     `SELECT AVG(EXTRACT(EPOCH FROM (p.pronto_em - p.criado_em)) / 60)::float8 AS minutos, COUNT(*)::int AS pedidos
        FROM pedidos p JOIN sessoes_mesa s ON s.id = p.sessao_id JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.pronto_em IS NOT NULL
-        AND (p.criado_em AT TIME ZONE '${FUSO}')::date = $2::date`,
-    [restauranteId, data],
+        AND ${noDia("p.criado_em")}`,
+    [restauranteId, data, virada],
   );
   const total = porForma.reduce((t, f) => t + Number(f.total_centavos), 0);
   const mesas = porForma.reduce((t, f) => t + f.mesas, 0);
   return {
     data,
+    hora_virada: virada,
     total_centavos: total,
     mesas_fechadas: mesas,
     ticket_medio_centavos: mesas > 0 ? Math.round(total / mesas) : 0,
@@ -694,4 +714,38 @@ export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unkn
     preparo_medio_minutos: preparo?.minutos === null || preparo?.minutos === undefined ? null : Math.round(Number(preparo.minutos)),
     pedidos_com_preparo: preparo?.pedidos ?? 0,
   };
+}
+
+const NOMES_FORMA: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
+
+/**
+ * Célula de planilha: entre aspas e protegida contra fórmula. Um prato chamado
+ * "=HYPERLINK(...)" viraria fórmula ao abrir no Excel; o apóstrofo impede.
+ */
+function celula(v: string | number): string {
+  let t = String(v);
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+
+function reaisCsv(centavos: number): string {
+  return (centavos / 100).toFixed(2).replace(".", ",");
+}
+
+/** Vendas do dia em CSV para o Excel em português: ponto e vírgula, vírgula decimal e BOM. */
+export function vendasEmCsv(v: Awaited<ReturnType<typeof vendasDoDia>>): string {
+  const linhas: (string | number)[][] = [
+    ["Vendas do dia", v.data],
+    ["Total recebido (R$)", reaisCsv(v.total_centavos)],
+    ["Mesas fechadas", v.mesas_fechadas],
+    ["Ticket médio (R$)", reaisCsv(v.ticket_medio_centavos)],
+    ["Tempo médio de preparo (min)", v.preparo_medio_minutos ?? ""],
+    [],
+    ["Forma de pagamento", "Mesas", "Total (R$)"],
+    ...v.por_forma.map((f) => [NOMES_FORMA[f.forma] ?? f.forma, f.mesas, reaisCsv(f.total_centavos)]),
+    [],
+    ["Prato", "Quantidade", "Total (R$)"],
+    ...v.pratos.map((p) => [p.nome, p.quantidade, reaisCsv(p.total_centavos)]),
+  ];
+  return "\uFEFF" + linhas.map((l) => l.map(celula).join(";")).join("\r\n") + "\r\n";
 }

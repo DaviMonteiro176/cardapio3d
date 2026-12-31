@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { formatarReais } from "@/lib/dinheiro";
 import { useConsultaPeriodica } from "../cliente-api";
+import { usarAcao } from "./usarAcao";
 
 type Vendas = {
   data: string;
+  hora_virada: number;
   total_centavos: number;
   mesas_fechadas: number;
   ticket_medio_centavos: number;
@@ -20,7 +22,8 @@ const FORMAS: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro
 export default function PainelVendas({ slug }: { slug: string }) {
   const [data, setData] = useState("");
   const url = `/api/equipe/${slug}/painel?visao=vendas${data ? `&data=${data}` : ""}`;
-  const { dados, erro } = useConsultaPeriodica<Vendas>(url, 30000);
+  const { dados, erro, atualizar } = useConsultaPeriodica<Vendas>(url, 30000);
+  const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
 
   return (
     <section>
@@ -34,6 +37,34 @@ export default function PainelVendas({ slug }: { slug: string }) {
           style={{ width: "auto" }}
         />
       </div>
+      {dados && (
+        <p className="linha pequeno" style={{ gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            O dia de trabalho vira às
+            <select
+              value={dados.hora_virada}
+              disabled={ocupado}
+              onChange={(e) => agir({ acao: "definir_virada", hora: Number(e.target.value) })}
+              style={{ width: "auto" }}
+            >
+              {Array.from({ length: 13 }, (_, h) => (
+                <option key={h} value={h}>
+                  {h === 0 ? "meia-noite" : `${h}h`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="suave">
+            {dados.hora_virada > 0
+              ? `O que acontece até as ${dados.hora_virada}h conta no dia anterior.`
+              : "Cada dia vai de meia-noite a meia-noite."}
+          </span>
+          <a href={`/api/equipe/${slug}/vendas-csv?data=${dados.data}`} download>
+            Baixar planilha do dia
+          </a>
+        </p>
+      )}
+      {erroAcao && <p className="erro">{erroAcao}</p>}
       {erro && <p className="erro">{erro}</p>}
       {!dados ? (
         <p className="suave">Carregando…</p>

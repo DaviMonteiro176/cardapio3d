@@ -119,3 +119,32 @@ describe("adicionais por prato", () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 });
+
+describe("carrinho guardado na aba", async () => {
+  const { restaurarCarrinho, precoUnitario } = await import("@/components/carrinho");
+
+  it("volta com os pratos e adicionais que ainda existem", async () => {
+    const cardapio = await buscarCardapio(db, restauranteId);
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const salvo = [
+      { pratoId: pratos["Batata frita"].id, quantidade: 2, observacao: "bem passada", adicionais: [bacon, 99999] },
+      { pratoId: 99999, quantidade: 1 },
+      { pratoId: pratos["Tropeiro"].id, quantidade: 0 },
+      { pratoId: pratos["Suco de laranja"].id, quantidade: 50 },
+    ];
+    const carrinho = restaurarCarrinho(salvo, cardapio);
+    expect([...carrinho.keys()]).toEqual([pratos["Batata frita"].id, pratos["Suco de laranja"].id]);
+    const batata = carrinho.get(pratos["Batata frita"].id)!;
+    expect(batata).toMatchObject({ quantidade: 2, observacao: "bem passada", adicionais: [bacon] });
+    expect(precoUnitario(batata)).toBe(3200 + 900);
+    expect(carrinho.get(pratos["Suco de laranja"].id)!.quantidade).toBe(20);
+  });
+
+  it("prato que acabou sai do carrinho guardado, e lixo não quebra", async () => {
+    await executarAcao(db, restauranteId, { acao: "alternar_prato", pratoId: pratos["Tropeiro"].id });
+    const cardapio = await buscarCardapio(db, restauranteId);
+    expect(restaurarCarrinho([{ pratoId: pratos["Tropeiro"].id, quantidade: 1 }], cardapio).size).toBe(0);
+    expect(restaurarCarrinho("lixo", cardapio).size).toBe(0);
+    expect(restaurarCarrinho([null, 3, { pratoId: "x" }], cardapio).size).toBe(0);
+  });
+});

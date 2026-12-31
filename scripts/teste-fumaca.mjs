@@ -146,6 +146,11 @@ try {
   conferir("dono arquiva prato", arquivar.status === 200, arquivar.texto);
   conferir("prato arquivado some do cardápio", !(await req("GET", "/m/demo-mesa-2")).texto.includes("Cerveja 600 ml"));
 
+  const planilha = await fetch(BASE + "/api/equipe/bar-demo/vendas-csv", { headers: { cookie } });
+  conferir(
+    "planilha do dia baixa em CSV",
+    planilha.status === 200 && (planilha.headers.get("content-type") ?? "").includes("text/csv") && (await planilha.text()).includes("Total recebido"),
+  );
   const vendas = await req("GET", "/api/equipe/bar-demo/painel?visao=vendas");
   conferir("vendas do dia somam a mesa fechada", vendas.json?.total_centavos === 10780 && vendas.json?.mesas_fechadas === 1, vendas.texto);
 

@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 06h40 (rodada 15): dia de trabalho, planilha e carrinho guardado
+
+- Feito: `restaurantes.hora_virada` (padrão 5, de 0 a 12) e `diaOperacional(agora, horaVirada)`. As vendas usam a virada em todas as consultas; o dono troca na tela de vendas (ação `definir_virada`). Oportuno na virada do ano: o que for vendido até as 5h do dia 1º conta no dia 31.
+- Feito: rota `/api/equipe/[slug]/vendas-csv` (só quem abre Vendas) com ponto e vírgula, vírgula decimal e BOM, e proteção contra fórmula em nome de prato (=, +, -, @ ganham apóstrofo). Link "Baixar planilha do dia".
+- Revisão (telas do cliente): o carrinho ficava só na memória da página; ir em "Acompanhar pedidos" e voltar esvaziava tudo. Agora fica guardado na aba (`sessionStorage`), remontado com o cardápio de agora (`components/carrinho.ts`, testado), e é apagado logo depois de o pedido ser aceito.
+- Testes: os testes de vendas usavam a data do calendário e quebrariam entre meia-noite e 5h; passaram a usar o dia de trabalho. 102 passando (4 novos), build e teste de fumaça (com a planilha) ok.
+- Próximo: revisão das telas da equipe; itens do ROADMAP como busca de prato ou foto reduzida no navegador.
+
 ## 31/12/2026, 03h40 (rodada 14): papéis da equipe
 
 - Feito: `lib/papeis.ts` com as telas (`podeVer`) e as ações (`podeFazer`) de cada papel. Garçom: aprovar, recusar, lançar, entregar, atender chamado. Cozinha e bar: avançar pedido e marcar o que acabou. Caixa: fechar conta e atender chamado. Dono: tudo.
