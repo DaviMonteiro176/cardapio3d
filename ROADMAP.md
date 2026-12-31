@@ -5,7 +5,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Avisar o dono, depois de corrigir a escala do GLB, que o USDZ do iPhone continua com o tamanho antigo.
 - [ ] Endereço do cliente confiável atrás da Vercel (usar o cabeçalho que a Vercel garante, em vez do primeiro de x-forwarded-for).
 - [ ] Medir também o USDZ (hoje só o GLB é medido; o iPhone usa o USDZ quando existe).
 
@@ -23,14 +22,13 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: fuso por restaurante (hoje é fixo em São Paulo) e comparar com o mesmo dia da semana anterior.
 - [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
 - [ ] Avisar o cliente quando um prato do carrinho guardado acabou, em vez de só tirar em silêncio.
+- [ ] Modo "tela cheia" da cozinha, com letras maiores e sem o menu, para tablet na parede.
+- [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
 - [ ] Gerar uma miniatura menor (400 px) da foto para a lista do cardápio, e a grande só no detalhe do prato.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
-- [ ] Busca de prato por nome no cardápio do cliente, para cardápios grandes.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
-- [ ] Aviso visual piscando na tela da cozinha quando chega pedido e o som está desligado.
-- [ ] Manter a tela da cozinha acesa (Wake Lock) enquanto o painel está aberto.
 - [ ] Destino por prato, além do da categoria (ex.: caipirinha na categoria Petiscos indo para o bar).
 - [ ] Garçom levar comida e bebida juntas: aviso "a bebida da mesa 3 já está pronta" na tela da cozinha.
 - [ ] Mais filas configuráveis (ex.: sobremesas, churrasqueira), não só cozinha e bar.
@@ -65,6 +63,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: busca no cardápio do cliente (sem acento, por nome, descrição ou categoria, aparece com mais de 8 pratos). Tela da cozinha e do bar fica acesa enquanto aberta e mostra uma faixa piscando com as mesas de pedido novo. Aviso de que o USDZ do iPhone não muda ao ajustar a escala do GLB.
 - 31/12/2026: foto reduzida no navegador antes do envio (lado maior até 1600 px, em JPG), o que aceita foto de celular de mais de 3 MB e converte WebP e HEIC para JPG, que a foto plana em escala aceita. Número de conexões do banco configurável para a Vercel.
 - 31/12/2026: botão "Ajustar para X cm" que corrige o modelo 3D fora de escala (põe uma escala por cima da cena, sem mexer na geometria). Limite de tentativas de login guardado no banco, valendo para todos os servidores.
 - 31/12/2026: o dono vê a medida do modelo 3D (calculada do arquivo GLB, com as escalas dos nós) ao lado do diâmetro cadastrado, com aviso de fora de escala e prévia do 3D no painel. Tempo do aviso de mesa parada escolhido pelo dono (de 30 minutos a 3 horas, ou desligado).

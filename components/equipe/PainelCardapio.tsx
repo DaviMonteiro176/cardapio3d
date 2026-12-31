@@ -44,7 +44,10 @@ function PreviaModelo({
             className="primario"
             disabled={ocupado}
             onClick={() => {
-              if (confirm(`Ajustar o modelo 3D de ${prato.nome} para ${prato.diametro_cm} cm? O arquivo enviado é trocado pelo ajustado.`)) {
+              const aviso = prato.modelo_usdz_url
+                ? " O arquivo do iPhone (USDZ) não muda: envie um USDZ novo no tamanho certo."
+                : "";
+              if (confirm(`Ajustar o modelo 3D de ${prato.nome} para ${prato.diametro_cm} cm? O arquivo enviado é trocado pelo ajustado.${aviso}`)) {
                 agir({ acao: "corrigir_escala", pratoId: prato.id });
               }
             }}

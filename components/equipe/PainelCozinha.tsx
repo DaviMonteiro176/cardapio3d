@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PedidoVisao } from "@/lib/pedidos";
 import { bipe, NOMES_STATUS, tempoDesde, useConsultaPeriodica } from "../cliente-api";
 import LigarSom from "./LigarSom";
+import ManterTelaAcesa from "./ManterTelaAcesa";
 import { usarAcao } from "./usarAcao";
 
 type PedidoCozinha = PedidoVisao & { mesa: number; observacao: string };
@@ -21,23 +22,41 @@ export default function PainelCozinha({ slug, destino = "cozinha" }: { slug: str
   );
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
   const vistos = useRef<Set<number> | null>(null);
+  // Mesas com pedido novo: a faixa pisca por alguns segundos, para quem não ouviu o bipe.
+  const [novas, setNovas] = useState<number[]>([]);
 
-  // Bipa quando chega pedido novo (não na primeira carga).
+  // Bipa e pisca quando chega pedido novo (não na primeira carga).
   useEffect(() => {
     if (!dados) return;
     const ids = new Set(dados.pedidos.map((p) => p.id));
-    if (vistos.current && [...ids].some((id) => !vistos.current!.has(id))) bipe();
+    const chegaram = vistos.current ? dados.pedidos.filter((p) => !vistos.current!.has(p.id)) : [];
     vistos.current = ids;
+    if (chegaram.length === 0) return;
+    bipe();
+    setNovas([...new Set(chegaram.map((p) => p.mesa))]);
   }, [dados]);
+
+  // A faixa some 8 segundos depois do último pedido novo (a consulta a cada 3 s não reinicia a conta).
+  useEffect(() => {
+    if (novas.length === 0) return;
+    const t = window.setTimeout(() => setNovas([]), 8000);
+    return () => window.clearTimeout(t);
+  }, [novas]);
 
   const pedidos = dados?.pedidos.filter((p) => p.status !== "pronto") ?? [];
   const prontos = dados?.pedidos.filter((p) => p.status === "pronto") ?? [];
 
   return (
     <section>
-      <p>
+      <p style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <LigarSom />
+        <ManterTelaAcesa />
       </p>
+      {novas.length > 0 && (
+        <p className="aviso piscando" role="status">
+          Pedido novo: mesa {novas.join(", ")}
+        </p>
+      )}
       {semConexao && <p className="aviso">Sem conexão com o servidor. Os pedidos novos podem não aparecer até voltar.</p>}
       {(erro || erroAcao) && <p className="erro">{erro ?? erroAcao}</p>}
       <h2>{destino === "bar" ? "Bar: para preparar" : "Para preparar"} ({pedidos.length})</h2>

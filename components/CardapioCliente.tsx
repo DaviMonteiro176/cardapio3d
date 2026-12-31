@@ -8,7 +8,7 @@ import { ehFotoPlana, modeloVerNaMesa, type Categoria, type Prato } from "@/lib/
 import { formatarReais } from "@/lib/dinheiro";
 import { enviar } from "./cliente-api";
 import Folha from "./Folha";
-import { nomesAdicionais, precoUnitario, restaurarCarrinho, type ItemCarrinho, type ItemSalvo } from "./carrinho";
+import { filtrarCardapio, nomesAdicionais, precoUnitario, restaurarCarrinho, type ItemCarrinho, type ItemSalvo } from "./carrinho";
 
 const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
 
@@ -57,6 +57,9 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   const [verCarrinho, setVerCarrinho] = useState(false);
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [busca, setBusca] = useState("");
+  const visiveis = useMemo(() => filtrarCardapio(categorias, busca), [categorias, busca]);
+  const totalPratos = categorias.reduce((t, c) => t + c.pratos.length, 0);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -186,7 +189,20 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
 
       {categorias.length === 0 && <p className="suave">O cardápio ainda está vazio.</p>}
 
-      {categorias.map((c) => (
+      {totalPratos > 8 && (
+        <p>
+          <input
+            type="search"
+            aria-label="Buscar no cardápio"
+            placeholder="Buscar prato ou bebida"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </p>
+      )}
+      {busca && visiveis.length === 0 && <p className="suave">Nada com &quot;{busca}&quot; no cardápio.</p>}
+
+      {visiveis.map((c) => (
         <section key={c.id} id={`cat-${c.id}`} style={{ scrollMarginTop: 56 }}>
           <h2>{c.nome}</h2>
           <div className="lista">

@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 21h40 (rodada 19): busca no cardápio e tela da cozinha
+
+- Feito: `filtrarCardapio` em `components/carrinho.ts` (testado): todas as palavras precisam aparecer no nome, na descrição ou na categoria, sem diferença de acento e maiúscula. O campo de busca aparece no cardápio do cliente quando há mais de 8 pratos.
+- Feito: `ManterTelaAcesa` usa a trava de tela do navegador (Wake Lock) na cozinha e no bar, e pede de novo quando a aba volta a aparecer; avisa quando o navegador não tem isso. Faixa "Pedido novo: mesa X" piscando por 8 segundos (sem animação para quem pediu menos movimento no sistema).
+- Feito: ao ajustar a escala do GLB, o aviso de confirmação lembra que o USDZ do iPhone não muda.
+- Revisão (pedidos): sem erro novo. Achei e evitei um erro antes de enviar: o temporizador da faixa era zerado a cada consulta de 3 segundos e a faixa nunca sumiria; ficou num efeito separado.
+- Testes: 114 passando (1 novo), build e teste de fumaça ok. A trava de tela e a faixa só rodam no navegador e ainda não foram vistas funcionando.
+- Próximo: miniatura menor da foto para a lista; endereço do cliente confiável atrás da Vercel.
+
 ## 31/12/2026, 15h40 (rodada 18): foto reduzida no navegador
 
 - Feito: `components/equipe/reduzirFoto.ts` abre a foto com `createImageBitmap` (respeitando a rotação do celular), reduz o lado maior para até 1600 px e salva em JPG 85% com fundo branco. Foto pequena em JPG ou PNG vai como está; WebP e HEIC (quando o navegador abre) viram JPG. Se o navegador não abrir a imagem, manda a original e o servidor decide.

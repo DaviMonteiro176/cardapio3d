@@ -109,3 +109,6 @@ model-viewer { width: 100%; height: 300px; background: #f3efe8; border-radius: v
 }
 .adicionais { border: 1px solid var(--borda); border-radius: var(--raio); padding: 8px 12px; margin: 8px 0; }
 .adicionais label { padding: 6px 0; align-items: center; }
+.piscando { animation: piscar 0.8s ease-in-out 6; font-weight: 700; font-size: 1.15rem; }
+@keyframes piscar { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .piscando { animation: none; } }

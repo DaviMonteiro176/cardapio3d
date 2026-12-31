@@ -148,3 +148,19 @@ describe("carrinho guardado na aba", async () => {
     expect(restaurarCarrinho([null, 3, { pratoId: "x" }], cardapio).size).toBe(0);
   });
 });
+
+describe("busca no cardápio do cliente", async () => {
+  const { filtrarCardapio } = await import("@/components/carrinho");
+
+  it("acha sem acento, por descrição e por categoria, e some com categoria vazia", async () => {
+    const cardapio = await buscarCardapio(db, restauranteId);
+    const nomes = (termo: string) => filtrarCardapio(cardapio, termo).flatMap((c) => c.pratos.map((p) => p.nome));
+    expect(nomes("file")).toEqual(["Filé à parmegiana"]);
+    expect(nomes("FEIJOADA")).toEqual(["Bolinho de feijoada"]);
+    expect(nomes("bebidas")).toEqual(expect.arrayContaining(["Cerveja 600 ml", "Suco de laranja"]));
+    expect(nomes("batata alecrim")).toEqual(["Batata frita"]);
+    expect(nomes("pizza")).toEqual([]);
+    expect(filtrarCardapio(cardapio, "   ")).toBe(cardapio);
+    expect(filtrarCardapio(cardapio, "cerveja").map((c) => c.nome)).toEqual(["Bebidas"]);
+  });
+});

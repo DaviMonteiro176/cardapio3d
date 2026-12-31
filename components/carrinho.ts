@@ -41,3 +41,26 @@ export function restaurarCarrinho(salvo: unknown, categorias: Categoria[]): Map<
   return carrinho;
 }
 
+
+/** Texto sem acento e em minúsculas, para a busca achar "file" em "Filé". */
+export function normalizar(t: string): string {
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/**
+ * Filtra o cardápio pelo que o cliente digitou: nome, descrição ou categoria.
+ * Todas as palavras precisam aparecer. Categoria sem prato que bate some.
+ */
+export function filtrarCardapio(categorias: Categoria[], termo: string): Categoria[] {
+  const palavras = normalizar(termo).split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) return categorias;
+  return categorias
+    .map((c) => ({
+      ...c,
+      pratos: c.pratos.filter((p) => {
+        const texto = normalizar(`${p.nome} ${p.descricao} ${c.nome}`);
+        return palavras.every((w) => texto.includes(w));
+      }),
+    }))
+    .filter((c) => c.pratos.length > 0);
+}
