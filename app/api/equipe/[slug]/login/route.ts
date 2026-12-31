@@ -10,18 +10,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   try {
     const { slug } = await params;
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-    if (loginBloqueado(slug, ip)) throw new ErroDeNegocio("Muitas tentativas. Espere 5 minutos.", 429);
+    const db = await getDb();
+    if (await loginBloqueado(db, slug, ip)) throw new ErroDeNegocio("Muitas tentativas. Espere 5 minutos.", 429);
 
     const corpo = (await lerJson(req)) as { pin?: unknown } | null;
     const pin = typeof corpo?.pin === "string" ? corpo.pin : "";
-    const db = await getDb();
     const restaurante = await buscarRestaurantePorSlug(db, slug);
     const papel = await entrarComPin(db, restaurante, pin);
     if (!papel) {
-      falhaDeLogin(slug, ip);
+      await falhaDeLogin(db, slug, ip);
       throw new ErroDeNegocio("PIN incorreto.", 401);
     }
-    acertoDeLogin(slug, ip);
+    await acertoDeLogin(db, slug, ip);
     const res = NextResponse.json({ ok: true, papel });
     res.cookies.set(COOKIE_EQUIPE, criarTokenEquipe(restaurante.id, papel), {
       httpOnly: true,

@@ -8,9 +8,9 @@ import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type Destino, type StatusPedido } from "./pedidos";
-import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
+import { apagarArquivo, guardarImagem, guardarModelo, lerArquivo, nomeLocal, type TipoModelo } from "./arquivos";
 import { conferirPin, hashPin } from "./auth";
-import { diametroDoModelo, medirGlb } from "./medida";
+import { diametroDoModelo, foraDeEscala, medirGlb, reescalarGlb } from "./medida";
 import { ehPapel, pinValido, type Papel } from "./papeis";
 
 /** Descobre o papel pelo PIN: primeiro o do dono, depois os da equipe. Nulo se nenhum confere. */
@@ -31,12 +31,12 @@ export async function sessaoAindaValida(db: Db, restauranteId: number, papel: Pa
   const linhas =
     papel === "dono"
       ? await db.query(
-          "SELECT 1 FROM restaurantes WHERE id = $1 AND date_trunc('milliseconds', pin_alterado_em) <= to_timestamp($2 / 1000.0)",
+          "SELECT 1 FROM restaurantes WHERE id = $1 AND date_trunc('milliseconds', pin_alterado_em) <= to_timestamp($2::float8 / 1000.0)",
           [restauranteId, emitidoEm],
         )
       : await db.query(
           `SELECT 1 FROM pins_equipe
-            WHERE restaurante_id = $1 AND papel = $2 AND date_trunc('milliseconds', alterado_em) <= to_timestamp($3 / 1000.0)`,
+            WHERE restaurante_id = $1 AND papel = $2 AND date_trunc('milliseconds', alterado_em) <= to_timestamp($3::float8 / 1000.0)`,
           [restauranteId, papel, emitidoEm],
         );
   return linhas.length > 0;
@@ -524,6 +524,34 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       await db.query("UPDATE pratos SET foto_url = NULL WHERE id = $1 AND restaurante_id = $2", [pratoId, restauranteId]);
       await apagarArquivo(antes.foto_url);
       return { ok: true };
+    }
+    case "corrigir_escala": {
+      // Ajusta o GLB para o maior lado ficar com o diâmetro cadastrado do prato.
+      const pratoId = inteiroPositivo(a.pratoId, "Prato");
+      const [p] = await db.query<{ url: string | null; diametro_cm: number | null; mm: number | null }>(
+        "SELECT modelo_glb_url AS url, diametro_cm, modelo_diametro_mm AS mm FROM pratos WHERE id = $1 AND restaurante_id = $2",
+        [pratoId, restauranteId],
+      );
+      if (!p) throw naoEncontrado("Prato");
+      if (!p.diametro_cm) throw new ErroDeNegocio("Cadastre o diâmetro do prato antes de corrigir a escala.");
+      const nome = nomeLocal(p.url);
+      const arquivo = nome ? await lerArquivo(nome) : null;
+      if (!arquivo) throw new ErroDeNegocio("Este prato não tem um modelo GLB enviado.");
+      const medida = medirGlb(new Uint8Array(arquivo.bytes));
+      if (!medida) throw new ErroDeNegocio("Não deu para medir o modelo. Corrija a escala no programa 3D.");
+      const atual = diametroDoModelo(medida);
+      if (!foraDeEscala(atual, p.diametro_cm)) return { ok: true, diametro_cm: atual, mudou: false };
+      const corrigido = reescalarGlb(new Uint8Array(arquivo.bytes), p.diametro_cm / atual);
+      const url = await guardarModelo(corrigido, "glb");
+      const nova = medirGlb(corrigido);
+      await db.query("UPDATE pratos SET modelo_glb_url = $1, modelo_diametro_mm = $2 WHERE id = $3 AND restaurante_id = $4", [
+        url,
+        nova ? Math.round(diametroDoModelo(nova) * 10) : null,
+        pratoId,
+        restauranteId,
+      ]);
+      await apagarArquivo(p.url);
+      return { ok: true, diametro_cm: nova ? diametroDoModelo(nova) : null, mudou: true };
     }
     case "remover_modelo": {
       const pratoId = inteiroPositivo(a.pratoId, "Prato");

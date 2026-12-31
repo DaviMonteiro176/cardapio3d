@@ -83,26 +83,42 @@ describe("mesa parada", () => {
   });
 });
 
-describe("limite de tentativas de login", () => {
+describe("limite de tentativas de login (no banco)", async () => {
+  const { criarBancoEmMemoria } = await import("@/lib/db");
   const agora = Date.parse("2026-12-30T03:00:00Z");
 
-  it("bloqueia o endereço depois de 5 erros e libera depois de 5 minutos", () => {
-    for (let i = 0; i < MAX_POR_ENDERECO; i++) falhaDeLogin("r1", "1.1.1.1", agora);
-    expect(loginBloqueado("r1", "1.1.1.1", agora)).toBe(true);
-    expect(loginBloqueado("r1", "2.2.2.2", agora)).toBe(false);
-    expect(loginBloqueado("r2", "1.1.1.1", agora)).toBe(false);
-    expect(loginBloqueado("r1", "1.1.1.1", agora + 5 * 60 * 1000 + 1)).toBe(false);
+  it("bloqueia o endereço depois de 5 erros e libera depois de 5 minutos", async () => {
+    const db = await criarBancoEmMemoria();
+    for (let i = 0; i < MAX_POR_ENDERECO; i++) await falhaDeLogin(db, "r1", "1.1.1.1", agora);
+    expect(await loginBloqueado(db, "r1", "1.1.1.1", agora)).toBe(true);
+    expect(await loginBloqueado(db, "r1", "2.2.2.2", agora)).toBe(false);
+    expect(await loginBloqueado(db, "r2", "1.1.1.1", agora)).toBe(false);
+    expect(await loginBloqueado(db, "r1", "1.1.1.1", agora + 5 * 60 * 1000 + 1)).toBe(false);
+    // Depois da janela, um erro novo recomeça a contagem do zero.
+    await falhaDeLogin(db, "r1", "1.1.1.1", agora + 6 * 60 * 1000);
+    expect(await loginBloqueado(db, "r1", "1.1.1.1", agora + 6 * 60 * 1000)).toBe(false);
   });
 
-  it("bloqueia o restaurante quando os erros vêm de muitos endereços", () => {
-    for (let i = 0; i < MAX_POR_RESTAURANTE; i++) falhaDeLogin("r3", `10.0.0.${i}`, agora);
-    expect(loginBloqueado("r3", "10.0.1.1", agora)).toBe(true);
+  it("bloqueia o restaurante quando os erros vêm de muitos endereços", async () => {
+    const db = await criarBancoEmMemoria();
+    for (let i = 0; i < MAX_POR_RESTAURANTE; i++) await falhaDeLogin(db, "r3", `10.0.0.${i}`, agora);
+    expect(await loginBloqueado(db, "r3", "10.0.1.1", agora)).toBe(true);
   });
 
-  it("acerto limpa o endereço, mas não o total do restaurante", () => {
-    for (let i = 0; i < MAX_POR_ENDERECO; i++) falhaDeLogin("r4", "3.3.3.3", agora);
-    acertoDeLogin("r4", "3.3.3.3");
-    expect(loginBloqueado("r4", "3.3.3.3", agora)).toBe(false);
+  it("acerto limpa o endereço, mas não o total do restaurante", async () => {
+    const db = await criarBancoEmMemoria();
+    for (let i = 0; i < MAX_POR_ENDERECO; i++) await falhaDeLogin(db, "r4", "3.3.3.3", agora);
+    await acertoDeLogin(db, "r4", "3.3.3.3");
+    expect(await loginBloqueado(db, "r4", "3.3.3.3", agora)).toBe(false);
+    const [total] = await db.query<{ falhas: number }>("SELECT falhas FROM tentativas_login WHERE chave = 'r4|*'");
+    expect(total.falhas).toBe(MAX_POR_ENDERECO);
+  });
+
+  it("vale para dois servidores que usam o mesmo banco", async () => {
+    const db = await criarBancoEmMemoria();
+    // Cada erro "cai" num servidor diferente, mas o banco é um só.
+    for (let i = 0; i < MAX_POR_ENDERECO; i++) await falhaDeLogin(db, "r5", "4.4.4.4", agora + i);
+    expect(await loginBloqueado(db, "r5", "4.4.4.4", agora + 10)).toBe(true);
   });
 });
 

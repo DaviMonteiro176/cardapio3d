@@ -5,7 +5,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Corrigir sozinho o modelo feito em centímetros (escala 0,01) com um botão, em vez de só avisar.
+- [ ] Avisar o dono, depois de corrigir a escala do GLB, que o USDZ do iPhone continua com o tamanho antigo.
+- [ ] Endereço do cliente confiável atrás da Vercel (usar o cabeçalho que a Vercel garante, em vez do primeiro de x-forwarded-for).
 - [ ] Medir também o USDZ (hoje só o GLB é medido; o iPhone usa o USDZ quando existe).
 
 ## Prioridade média
@@ -13,7 +14,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] PIN por pessoa (Ana, garçonete) em vez de por papel, para saber quem aprovou, lançou ou fechou cada conta.
 - [ ] Registro das ações da equipe (quem fez o quê e quando), visível só para o dono.
 - [ ] Trocar o PIN 1234 da demonstração obrigatoriamente no primeiro acesso de um restaurante de verdade.
-- [ ] Limite de tentativas de login guardado no banco (hoje é em memória, por processo).
 - [ ] Política de segurança de conteúdo (CSP) testada com o model-viewer, que usa workers e blobs.
 - [ ] Migrações versionadas do banco em vez de só `CREATE ... IF NOT EXISTS` e `ADD COLUMN IF NOT EXISTS` (a rodada 7 já precisou de uma coluna nova).
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
@@ -65,6 +65,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: botão "Ajustar para X cm" que corrige o modelo 3D fora de escala (põe uma escala por cima da cena, sem mexer na geometria). Limite de tentativas de login guardado no banco, valendo para todos os servidores.
 - 31/12/2026: o dono vê a medida do modelo 3D (calculada do arquivo GLB, com as escalas dos nós) ao lado do diâmetro cadastrado, com aviso de fora de escala e prévia do 3D no painel. Tempo do aviso de mesa parada escolhido pelo dono (de 30 minutos a 3 horas, ou desligado).
 - 31/12/2026: dia de trabalho que vira às 5h (o dono escolhe de meia-noite a 12h), para a madrugada do bar contar no dia anterior. Planilha do dia em CSV para o Excel. Carrinho do cliente guardado na aba, para não sumir quando ele vai em "Acompanhar" e volta.
 - 31/12/2026: papéis da equipe com PINs separados (dono, garçom, cozinha e bar, caixa). Cada papel só abre as suas telas e só faz as suas ações (o servidor confere). O dono cria, troca e apaga os PINs pela tela "PINs"; PIN novo tem de 6 a 8 números; dois papéis não podem ter o mesmo PIN; trocar ou apagar um PIN derruba quem entrou com o antigo.

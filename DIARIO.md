@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 12h40 (rodada 17): corrigir escala do 3D e limite de login no banco
+
+- Feito: `reescalarGlb` em `lib/medida.ts` reescreve só o bloco JSON do GLB, pondo um nó com a escala por cima das raízes da cena (o bloco binário fica igual, byte a byte). Ação `corrigir_escala`: lê o GLB enviado, calcula o fator para o maior lado bater com o diâmetro cadastrado, guarda o arquivo novo, atualiza a medida e apaga o antigo. Não mexe se já estiver em escala, e pede o diâmetro se faltar.
+- Feito: no cardápio do dono, quando o modelo está fora de escala, aparece "Ajustar para X cm" ao lado do aviso.
+- Revisão (segurança): o limite de tentativas de login ficava na memória de cada servidor; na Vercel, cada tentativa pode cair num servidor diferente, e o limite seria contornado. Agora fica na tabela `tentativas_login` (com faxina das linhas vencidas). Também deixei explícito o tipo dos parâmetros de hora (`::float8`) nas consultas, porque o Postgres de verdade não adivinha o tipo de `$2 + $3`.
+- Testes: 111 passando (4 novos), build e teste de fumaça ok.
+- Próximo: endereço do cliente confiável atrás da Vercel; foto reduzida no navegador.
+
 ## 31/12/2026, 09h40 (rodada 16): medida do 3D e tempo da mesa parada
 
 - Feito: `lib/medida.ts` lê o JSON do GLB e calcula largura, profundidade e altura em cm a partir do min/max do POSITION, aplicando matriz ou translação, rotação e escala de cada nó (com proteção contra ciclo e árvore enorme). O envio do GLB guarda `pratos.modelo_diametro_mm`; remover o modelo apaga a medida. A demonstração já nasce com a medida.

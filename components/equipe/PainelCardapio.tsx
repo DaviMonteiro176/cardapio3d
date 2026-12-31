@@ -13,7 +13,15 @@ import EnviarModelo from "./EnviarModelo";
 const VerNaMesa = dynamic(() => import("../VerNaMesa"), { ssr: false });
 
 /** Prévia do modelo 3D e a medida dele comparada com o diâmetro cadastrado. */
-function PreviaModelo({ prato }: { prato: Prato }) {
+function PreviaModelo({
+  prato,
+  ocupado,
+  agir,
+}: {
+  prato: Prato;
+  ocupado: boolean;
+  agir: (corpo: Record<string, unknown>) => Promise<unknown>;
+}) {
   const [aberta, setAberta] = useState(false);
   if (!prato.modelo_glb_url) return null;
   const medido = prato.modelo_diametro_mm === null ? null : prato.modelo_diametro_mm / 10;
@@ -29,6 +37,22 @@ function PreviaModelo({ prato }: { prato: Prato }) {
           {fora && " Parece fora de escala: no celular o prato vai aparecer com o tamanho do modelo."}
         </span>
       )}{" "}
+      {fora && prato.modelo_glb_url.startsWith("/api/arquivos/") && (
+        <>
+          <button
+            type="button"
+            className="primario"
+            disabled={ocupado}
+            onClick={() => {
+              if (confirm(`Ajustar o modelo 3D de ${prato.nome} para ${prato.diametro_cm} cm? O arquivo enviado é trocado pelo ajustado.`)) {
+                agir({ acao: "corrigir_escala", pratoId: prato.id });
+              }
+            }}
+          >
+            Ajustar para {prato.diametro_cm} cm
+          </button>{" "}
+        </>
+      )}
       <button type="button" onClick={() => setAberta((v) => !v)}>
         {aberta ? "Fechar prévia" : "Ver prévia do 3D"}
       </button>
@@ -393,7 +417,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                       </button>
                     </span>
                   </div>
-                  <PreviaModelo prato={p} />
+                  <PreviaModelo prato={p} ocupado={ocupado} agir={agir} />
                   <Adicionais prato={p} ocupado={ocupado} agir={agir} />
                   </div>
                 ),

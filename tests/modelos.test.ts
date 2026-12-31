@@ -262,3 +262,68 @@ describe("medida do modelo 3D", async () => {
     expect(foraDeEscala(20, null)).toBe(false);
   });
 });
+
+describe("corrigir a escala do modelo 3D", async () => {
+  const { medirGlb, reescalarGlb, diametroDoModelo } = await import("@/lib/medida");
+  let pasta: string;
+  let db: Db;
+  let restauranteId: number;
+  let pratoId: number;
+
+  beforeAll(() => {
+    pasta = mkdtempSync(join(tmpdir(), "cardapio-escala-"));
+    process.env.UPLOADS_DIR = pasta;
+  });
+
+  afterAll(() => {
+    rmSync(pasta, { recursive: true, force: true });
+    delete process.env.UPLOADS_DIR;
+  });
+
+  beforeEach(async () => {
+    db = await criarBancoEmMemoria();
+    await semearDemo(db);
+    restauranteId = (await buscarRestaurantePorSlug(db, SLUG_DEMO)).id;
+    pratoId = (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).find((p) => p.nome === "Tropeiro")!.id;
+  });
+
+  it("reescala sem mexer na geometria e continua um GLB válido", () => {
+    const original = pratoDeExemplo(24);
+    const dobro = reescalarGlb(original, 2);
+    expect(conferirModelo(dobro, "glb")).toBe(true);
+    expect(diametroDoModelo(medirGlb(dobro)!)).toBeCloseTo(48, 0);
+    // O bloco binário (geometria) é o mesmo, no fim do arquivo.
+    const binOriginal = original.slice(20 + new DataView(original.buffer).getUint32(12, true));
+    expect(dobro.slice(dobro.byteLength - binOriginal.byteLength)).toEqual(binOriginal);
+    expect(() => reescalarGlb(original, 0)).toThrow();
+  });
+
+  it("o dono ajusta o modelo feito em centímetros para o diâmetro do prato", async () => {
+    // O prato tem 30 cm cadastrados; o modelo veio 100 vezes maior.
+    await executarAcao(db, restauranteId, { acao: "editar_prato", pratoId, nome: "Prato teste", precoCentavos: 1000, diametroCm: 30, categoriaId: (await db.query<{ categoria_id: number }>("SELECT categoria_id FROM pratos WHERE id = $1", [pratoId]))[0].categoria_id });
+    const grande = reescalarGlb(pratoDeExemplo(30), 100);
+    const envio = await trocarModeloPrato(db, restauranteId, pratoId, "glb", grande);
+    expect(Math.round(diametroDoModelo(envio.medida!))).toBe(3000);
+
+    const r = (await executarAcao(db, restauranteId, { acao: "corrigir_escala", pratoId })) as { mudou: boolean; diametro_cm: number };
+    expect(r.mudou).toBe(true);
+    expect(r.diametro_cm).toBeCloseTo(30, 0);
+    const [p] = await db.query<{ url: string; mm: number }>("SELECT modelo_glb_url AS url, modelo_diametro_mm AS mm FROM pratos WHERE id = $1", [pratoId]);
+    expect(p.url).not.toBe(envio.url);
+    expect(Math.round(p.mm / 10)).toBe(30);
+    // O arquivo antigo foi apagado, e o novo mede 30 cm.
+    expect(await lerArquivo(nomeLocal(envio.url)!)).toBeNull();
+    const novo = await lerArquivo(nomeLocal(p.url)!);
+    expect(diametroDoModelo(medirGlb(new Uint8Array(novo!.bytes))!)).toBeCloseTo(30, 0);
+    // Já em escala: não muda nada.
+    expect(((await executarAcao(db, restauranteId, { acao: "corrigir_escala", pratoId })) as { mudou: boolean }).mudou).toBe(false);
+  });
+
+  it("não corrige prato sem diâmetro, sem modelo ou de outro restaurante", async () => {
+    await expect(executarAcao(db, restauranteId, { acao: "corrigir_escala", pratoId })).rejects.toThrow(/GLB|diâmetro/);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro2', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(executarAcao(db, outro.id, { acao: "corrigir_escala", pratoId })).rejects.toMatchObject({ status: 404 });
+  });
+});

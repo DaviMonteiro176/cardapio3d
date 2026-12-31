@@ -118,3 +118,43 @@ export function foraDeEscala(modeloCm: number, cadastradoCm: number | null): boo
   if (!cadastradoCm) return false;
   return Math.abs(modeloCm - cadastradoCm) / cadastradoCm > 0.25;
 }
+
+/**
+ * Devolve uma cópia do GLB com a cena inteira multiplicada por `fator`: põe um nó
+ * novo, com essa escala, por cima das raízes da cena. Só o bloco JSON muda; a
+ * geometria e as texturas (bloco binário) ficam iguais.
+ */
+export function reescalarGlb(b: Uint8Array, fator: number): Uint8Array {
+  if (!(fator > 0) || !Number.isFinite(fator)) throw new Error("Fator de escala inválido.");
+  const g = lerJsonGlb(b) as (Gltf & { scenes?: { nodes?: number[] }[] }) | null;
+  if (!g) throw new Error("GLB inválido.");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const fimJson = 20 + dv.getUint32(12, true);
+  const resto = b.subarray(fimJson); // bloco binário, se houver
+
+  g.nodes = g.nodes ?? [];
+  if (!g.scenes?.length) {
+    // Sem cena: cria uma com um nó para cada malha, para o fator valer.
+    const raizes = (g.meshes ?? []).map((_, mesh) => g.nodes!.push({ mesh }) - 1);
+    g.scenes = [{ nodes: raizes }];
+    g.scene = 0;
+  }
+  const cena = g.scenes[g.scene ?? 0] ?? g.scenes[0];
+  const novo = g.nodes.push({ children: cena.nodes ?? [], scale: [fator, fator, fator] }) - 1;
+  cena.nodes = [novo];
+
+  let texto = JSON.stringify(g);
+  // O bloco JSON precisa ter tamanho múltiplo de 4, completado com espaços.
+  while (new TextEncoder().encode(texto).byteLength % 4) texto += " ";
+  const json = new TextEncoder().encode(texto);
+  const saida = new Uint8Array(20 + json.byteLength + resto.byteLength);
+  const out = new DataView(saida.buffer);
+  out.setUint32(0, 0x46546c67, true);
+  out.setUint32(4, 2, true);
+  out.setUint32(8, saida.byteLength, true);
+  out.setUint32(12, json.byteLength, true);
+  out.setUint32(16, 0x4e4f534a, true);
+  saida.set(json, 20);
+  saida.set(resto, 20 + json.byteLength);
+  return saida;
+}

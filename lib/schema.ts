@@ -159,6 +159,13 @@ ALTER TABLE pratos ADD COLUMN IF NOT EXISTS modelo_diametro_mm INTEGER;
 -- Minutos sem pedido para a mesa aberta aparecer como "parada" (0 desliga o aviso).
 ALTER TABLE restaurantes ADD COLUMN IF NOT EXISTS minutos_mesa_parada INTEGER NOT NULL DEFAULT 60;
 
+-- Tentativas de login erradas, por restaurante e endereço (vale para todos os servidores).
+CREATE TABLE IF NOT EXISTS tentativas_login (
+  chave   TEXT PRIMARY KEY,
+  falhas  INTEGER NOT NULL,
+  ate     TIMESTAMPTZ NOT NULL
+);
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);
