@@ -168,13 +168,18 @@ describe("modelo 3D do prato", () => {
 
     const glb2 = await trocarModeloPrato(db, restauranteId, pratoId, "glb", pratoDeExemplo(30));
     expect(await lerArquivo(nomeLocal(glb.url)!)).toBeNull();
+    // A medida do modelo é guardada no envio, para o dono ver se está em escala.
+    expect(glb2.medida && Math.round(Math.max(glb2.medida.largura_cm, glb2.medida.profundidade_cm))).toBe(30);
+    const [medido] = await db.query<{ mm: number }>("SELECT modelo_diametro_mm AS mm FROM pratos WHERE id = $1", [pratoId]);
+    expect(medido.mm).toBeGreaterThanOrEqual(295);
+    expect(medido.mm).toBeLessThanOrEqual(300);
 
     await executarAcao(db, restauranteId, { acao: "remover_modelo", pratoId });
-    const [p] = await db.query<{ g: string | null; u: string | null }>(
-      "SELECT modelo_glb_url AS g, modelo_usdz_url AS u FROM pratos WHERE id = $1",
+    const [p] = await db.query<{ g: string | null; u: string | null; mm: number | null }>(
+      "SELECT modelo_glb_url AS g, modelo_usdz_url AS u, modelo_diametro_mm AS mm FROM pratos WHERE id = $1",
       [pratoId],
     );
-    expect(p).toEqual({ g: null, u: null });
+    expect(p).toEqual({ g: null, u: null, mm: null });
     expect(await lerArquivo(nomeLocal(glb2.url)!)).toBeNull();
     expect(await lerArquivo(nomeLocal(usdz.url)!)).toBeNull();
   });
@@ -187,5 +192,73 @@ describe("modelo 3D do prato", () => {
     );
     await expect(trocarModeloPrato(db, outro.id, pratoId, "glb", pratoDeExemplo(20))).rejects.toMatchObject({ status: 404 });
     await expect(executarAcao(db, outro.id, { acao: "remover_modelo", pratoId })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("medida do modelo 3D", async () => {
+  const { medirGlb, foraDeEscala, diametroDoModelo } = await import("@/lib/medida");
+
+  /** GLB só com o JSON (a medida usa o min/max dos acessores, não a geometria). */
+  function glbDe(json: object): Uint8Array {
+    let texto = JSON.stringify(json);
+    while (texto.length % 4) texto += " ";
+    const corpo = new TextEncoder().encode(texto);
+    const b = new Uint8Array(20 + corpo.length);
+    const dv = new DataView(b.buffer);
+    dv.setUint32(0, 0x46546c67, true);
+    dv.setUint32(4, 2, true);
+    dv.setUint32(8, b.length, true);
+    dv.setUint32(12, corpo.length, true);
+    dv.setUint32(16, 0x4e4f534a, true);
+    b.set(corpo, 20);
+    return b;
+  }
+
+  const caixa = (min: number[], max: number[]) => ({
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ min, max }],
+  });
+
+  it("o prato de exemplo de 24 cm mede 24 cm", () => {
+    const m = medirGlb(pratoDeExemplo(24))!;
+    expect(diametroDoModelo(m)).toBeCloseTo(24, 0);
+    expect(m.altura_cm).toBeGreaterThan(0);
+  });
+
+  it("aplica a escala, a translação e a rotação dos nós", () => {
+    // Modelo feito em centímetros (30 unidades) com escala 0,01 no nó: 30 cm de verdade.
+    const emCm = glbDe({ ...caixa([-15, 0, -15], [15, 4, 15]), scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, scale: [0.01, 0.01, 0.01] }] });
+    expect(medirGlb(emCm)).toEqual({ largura_cm: 30, profundidade_cm: 30, altura_cm: 4 });
+    // Sem a escala, o mesmo modelo teria 30 metros: fora de escala.
+    const semEscala = glbDe({ ...caixa([-15, 0, -15], [15, 4, 15]), scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }] });
+    expect(diametroDoModelo(medirGlb(semEscala)!)).toBe(3000);
+    // Escala no pai, translação no filho e rotação de 90° em X: a altura vira profundidade.
+    const arvore = glbDe({
+      ...caixa([-0.1, 0, -0.05], [0.1, 0.02, 0.05]),
+      scenes: [{ nodes: [0] }],
+      nodes: [
+        { children: [1], scale: [2, 2, 2] },
+        { mesh: 0, translation: [5, 5, 5], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
+      ],
+    });
+    const m = medirGlb(arvore)!;
+    expect(m.largura_cm).toBeCloseTo(40, 5);
+    expect(m.altura_cm).toBeCloseTo(20, 5);
+    expect(m.profundidade_cm).toBeCloseTo(4, 5);
+  });
+
+  it("arquivo estranho não trava nem quebra", () => {
+    expect(medirGlb(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(medirGlb(glbDe({ meshes: [] }))).toBeNull();
+    // Nó que é filho de si mesmo.
+    const ciclo = glbDe({ ...caixa([0, 0, 0], [0.1, 0.1, 0.1]), scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, children: [0] }] });
+    expect(medirGlb(ciclo)).toEqual({ largura_cm: 10, profundidade_cm: 10, altura_cm: 10 });
+  });
+
+  it("avisa quando foge mais de 25% do diâmetro cadastrado", () => {
+    expect(foraDeEscala(31, 32)).toBe(false);
+    expect(foraDeEscala(3000, 30)).toBe(true);
+    expect(foraDeEscala(20, 32)).toBe(true);
+    expect(foraDeEscala(20, null)).toBe(false);
   });
 });

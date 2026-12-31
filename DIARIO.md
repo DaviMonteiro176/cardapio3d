@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 31/12/2026, 09h40 (rodada 16): medida do 3D e tempo da mesa parada
+
+- Feito: `lib/medida.ts` lê o JSON do GLB e calcula largura, profundidade e altura em cm a partir do min/max do POSITION, aplicando matriz ou translação, rotação e escala de cada nó (com proteção contra ciclo e árvore enorme). O envio do GLB guarda `pratos.modelo_diametro_mm`; remover o modelo apaga a medida. A demonstração já nasce com a medida.
+- Feito: no cardápio do dono, cada prato com 3D mostra "o modelo mede X cm, o prato cadastrado tem Y cm", em vermelho quando foge mais de 25%, e o botão "Ver prévia do 3D".
+- Feito: `restaurantes.minutos_mesa_parada` (0, 30, 45, 60, 90, 120 ou 180; 0 desliga). Garçom e caixa recebem o valor no painel; o dono escolhe na tela de mesas.
+- Revisão (telas da equipe): as telas do garçom e do caixa usavam o limite fixo em código; agora vêm do servidor. Sem outros problemas achados nesta área.
+- Testes: 107 passando (5 novos), build e teste de fumaça ok.
+- Próximo: corrigir escala do modelo com um botão, ou foto reduzida no navegador antes do envio.
+
 ## 31/12/2026, 06h40 (rodada 15): dia de trabalho, planilha e carrinho guardado
 
 - Feito: `restaurantes.hora_virada` (padrão 5, de 0 a 12) e `diaOperacional(agora, horaVirada)`. As vendas usam a virada em todas as consultas; o dono troca na tela de vendas (ação `definir_virada`). Oportuno na virada do ano: o que for vendido até as 5h do dia 1º conta no dia 31.

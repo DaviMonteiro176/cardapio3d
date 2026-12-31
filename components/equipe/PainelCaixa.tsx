@@ -17,7 +17,7 @@ const FORMAS = [
 ] as const;
 
 export default function PainelCaixa({ slug }: { slug: string }) {
-  const { dados, erro, semConexao, atualizar } = useConsultaPeriodica<{ sessoes: SessaoCaixa[] }>(
+  const { dados, erro, semConexao, atualizar } = useConsultaPeriodica<{ sessoes: SessaoCaixa[]; minutos_mesa_parada: number }>(
     `/api/equipe/${slug}/painel?visao=caixa`,
     4000,
   );
@@ -40,7 +40,7 @@ export default function PainelCaixa({ slug }: { slug: string }) {
               <strong style={{ fontSize: "1.2rem" }}>Mesa {s.mesa}</strong>
               {s.pediu_conta ? (
                 <span className="selo destaque">Pediu a conta</span>
-              ) : mesaParada(s.ultimo_pedido_em, false) ? (
+              ) : mesaParada(s.ultimo_pedido_em, false, Date.now(), dados.minutos_mesa_parada) ? (
                 <span className="selo alerta">Sem pedido há {tempoDesde(s.ultimo_pedido_em!)}</span>
               ) : (
                 <span className="suave pequeno">aberta há {tempoDesde(s.aberta_em)}</span>

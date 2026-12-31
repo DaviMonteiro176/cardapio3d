@@ -71,8 +71,9 @@ export async function semearDemo(db: Db): Promise<void> {
       let ordem = 0;
       for (const p of bloco.pratos) {
         const [prato] = await tx.query<{ id: number }>(
-          `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, modelo_glb_url, ordem)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+          `INSERT INTO pratos (restaurante_id, categoria_id, nome, descricao, preco_centavos, serve, diametro_cm, modelo_glb_url, ordem,
+                              modelo_diametro_mm)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
           [
             r.id,
             c.id,
@@ -83,6 +84,8 @@ export async function semearDemo(db: Db): Promise<void> {
             p.diametro ?? null,
             p.exemplo3d && p.diametro ? `/api/modelos/exemplo/${p.diametro}.glb` : null,
             ordem++,
+            // O prato de exemplo é gerado no diâmetro exato do prato.
+            p.exemplo3d && p.diametro ? p.diametro * 10 : null,
           ],
         );
         for (const [i, [nome, preco]] of (p.adicionais ?? []).entries()) {

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { restauranteLogado } from "@/lib/servidor";
+import ConfigMesaParada from "@/components/equipe/ConfigMesaParada";
 import NavEquipe from "@/components/equipe/NavEquipe";
 import NovaMesa from "@/components/equipe/NovaMesa";
 import BotaoImprimir from "@/components/equipe/BotaoImprimir";
@@ -25,6 +26,7 @@ export default async function PaginaMesas({ params }: { params: Promise<{ slug: 
     "SELECT numero, token FROM mesas WHERE restaurante_id = $1 ORDER BY numero",
     [restaurante.id],
   );
+  const [cfg] = await db.query<{ m: number }>("SELECT minutos_mesa_parada AS m FROM restaurantes WHERE id = $1", [restaurante.id]);
   const base = await enderecoBase();
   const comQr = await Promise.all(
     mesas.map(async (m) => {
@@ -40,6 +42,9 @@ export default async function PaginaMesas({ params }: { params: Promise<{ slug: 
           <NovaMesa slug={slug} />
           <BotaoImprimir />
         </div>
+        <p>
+          <ConfigMesaParada slug={slug} minutos={cfg?.m ?? 60} />
+        </p>
       </div>
       <div className="grade">
         {comQr.map((m) => (

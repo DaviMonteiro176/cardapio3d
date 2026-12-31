@@ -291,6 +291,24 @@ describe("cozinha e garçom", () => {
     expect(mesaParada(depois.ultimo_pedido_em, false)).toBe(false);
   });
 
+  it("o dono escolhe o tempo do aviso de mesa parada, ou desliga", async () => {
+    const r = await pedir("demo-mesa-4", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    await db.query("UPDATE pedidos SET criado_em = now() - interval '40 minutes' WHERE sessao_id = $1", [r.sessaoId]);
+    let painel = await painelGarcom(db, restauranteId);
+    expect(painel.minutos_mesa_parada).toBe(60);
+    const mesa = () => painel.mesas.find((m) => m.numero === 4)!;
+    expect(mesaParada(mesa().ultimo_pedido_em, false, Date.now(), painel.minutos_mesa_parada)).toBe(false);
+    await executarAcao(db, restauranteId, { acao: "definir_mesa_parada", minutos: 30 });
+    painel = await painelGarcom(db, restauranteId);
+    expect(mesaParada(mesa().ultimo_pedido_em, false, Date.now(), painel.minutos_mesa_parada)).toBe(true);
+    expect((await painelCaixa(db, restauranteId)).minutos_mesa_parada).toBe(30);
+    await executarAcao(db, restauranteId, { acao: "definir_mesa_parada", minutos: 0 });
+    painel = await painelGarcom(db, restauranteId);
+    expect(mesaParada(mesa().ultimo_pedido_em, false, Date.now(), painel.minutos_mesa_parada)).toBe(false);
+    await expect(executarAcao(db, restauranteId, { acao: "definir_mesa_parada", minutos: 7 })).rejects.toThrow(/inválido/);
+  });
+
   it("transições permitidas", () => {
     expect(podeAvancar("recebido", "preparando")).toBe(true);
     expect(podeAvancar("recebido", "pronto")).toBe(true);

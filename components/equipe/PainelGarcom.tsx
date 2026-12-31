@@ -18,26 +18,26 @@ type MesaGarcom = {
   chamados: string[];
 };
 
-function parada(m: MesaGarcom): boolean {
-  return m.sessao_status === "aberta" && mesaParada(m.ultimo_pedido_em, m.chamados.includes("conta"));
+function parada(m: MesaGarcom, limite: number): boolean {
+  return m.sessao_status === "aberta" && mesaParada(m.ultimo_pedido_em, m.chamados.includes("conta"), Date.now(), limite);
 }
 type Chamado = { id: number; tipo: string; criado_em: string; mesa: number; sessao_id: number };
 type PedidoGarcom = PedidoVisao & { mesa: number; sessao_id: number; destino: "cozinha" | "bar" };
-type Dados = { mesas: MesaGarcom[]; chamados: Chamado[]; aprovacoes: PedidoGarcom[]; prontos: PedidoGarcom[] };
+type Dados = { minutos_mesa_parada: number; mesas: MesaGarcom[]; chamados: Chamado[]; aprovacoes: PedidoGarcom[]; prontos: PedidoGarcom[] };
 
-function classeMesa(m: MesaGarcom): string {
+function classeMesa(m: MesaGarcom, limite: number): string {
   if (m.chamados.length > 0) return "mesa chamando";
   if (m.sessao_status === "aguardando_aprovacao") return "mesa aguardando";
-  if (parada(m)) return "mesa parada";
+  if (parada(m, limite)) return "mesa parada";
   if (m.sessao_status === "aberta") return "mesa ocupada";
   return "mesa";
 }
 
-function textoMesa(m: MesaGarcom): string {
+function textoMesa(m: MesaGarcom, limite: number): string {
   if (m.chamados.includes("conta")) return "Pediu a conta";
   if (m.chamados.includes("garcom")) return "Chamando";
   if (m.sessao_status === "aguardando_aprovacao") return "Aprovar";
-  if (parada(m)) return `Sem pedido há ${tempoDesde(m.ultimo_pedido_em!)}`;
+  if (parada(m, limite)) return `Sem pedido há ${tempoDesde(m.ultimo_pedido_em!)}`;
   if (m.sessao_status === "aberta") return "Ocupada";
   return "Livre";
 }
@@ -64,7 +64,7 @@ export default function PainelGarcom({ slug }: { slug: string }) {
 
   if (!dados) return <p className="suave">{erro ?? "Carregando…"}</p>;
 
-  const paradas = dados.mesas.filter(parada);
+  const paradas = dados.mesas.filter((m) => parada(m, dados.minutos_mesa_parada));
 
   // Agrupa os pedidos aguardando por mesa (uma aprovação por sessão).
   const porSessao = new Map<number, PedidoGarcom[]>();
@@ -151,9 +151,9 @@ export default function PainelGarcom({ slug }: { slug: string }) {
         <h2>Mesas</h2>
         <div className="mesas">
           {dados.mesas.map((m) => (
-            <Link key={m.id} href={`/equipe/${slug}/mesa/${m.numero}`} className={classeMesa(m)} style={{ textDecoration: "none", color: "inherit" }}>
+            <Link key={m.id} href={`/equipe/${slug}/mesa/${m.numero}`} className={classeMesa(m, dados.minutos_mesa_parada)} style={{ textDecoration: "none", color: "inherit" }}>
               <strong style={{ fontSize: "1.3rem" }}>{m.numero}</strong>
-              <div className="pequeno">{textoMesa(m)}</div>
+              <div className="pequeno">{textoMesa(m, dados.minutos_mesa_parada)}</div>
             </Link>
           ))}
         </div>

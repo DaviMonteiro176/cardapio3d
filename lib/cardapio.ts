@@ -26,6 +26,7 @@ export type Prato = {
   modelo_usdz_url: string | null;
   disponivel: boolean;
   arquivado: boolean;
+  modelo_diametro_mm: number | null;
   adicionais: Adicional[];
 };
 
@@ -51,7 +52,7 @@ export async function buscarCardapio(db: Db, restauranteId: number, soDisponivei
   );
   const pratos = await db.query<Omit<Prato, "adicionais"> & { adicionais?: Adicional[] }>(
     `SELECT id, categoria_id, nome, descricao, preco_centavos, foto_url, serve, diametro_cm,
-            modelo_glb_url, modelo_usdz_url, disponivel, arquivado
+            modelo_glb_url, modelo_usdz_url, disponivel, arquivado, modelo_diametro_mm
        FROM pratos
       WHERE restaurante_id = $1 ${soDisponiveis ? "AND disponivel AND NOT arquivado" : ""}
       ORDER BY ordem, id`,

@@ -5,8 +5,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Prioridade alta
 
-- [ ] Mostrar no painel do dono uma prévia do modelo 3D enviado, com a medida do diâmetro calculada do arquivo, para pegar modelo fora de escala.
-- [ ] Deixar o dono escolher o tempo do aviso de mesa parada (hoje é fixo em 60 minutos).
+- [ ] Corrigir sozinho o modelo feito em centímetros (escala 0,01) com um botão, em vez de só avisar.
+- [ ] Medir também o USDZ (hoje só o GLB é medido; o iPhone usa o USDZ quando existe).
 
 ## Prioridade média
 
@@ -65,6 +65,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 31/12/2026: o dono vê a medida do modelo 3D (calculada do arquivo GLB, com as escalas dos nós) ao lado do diâmetro cadastrado, com aviso de fora de escala e prévia do 3D no painel. Tempo do aviso de mesa parada escolhido pelo dono (de 30 minutos a 3 horas, ou desligado).
 - 31/12/2026: dia de trabalho que vira às 5h (o dono escolhe de meia-noite a 12h), para a madrugada do bar contar no dia anterior. Planilha do dia em CSV para o Excel. Carrinho do cliente guardado na aba, para não sumir quando ele vai em "Acompanhar" e volta.
 - 31/12/2026: papéis da equipe com PINs separados (dono, garçom, cozinha e bar, caixa). Cada papel só abre as suas telas e só faz as suas ações (o servidor confere). O dono cria, troca e apaga os PINs pela tela "PINs"; PIN novo tem de 6 a 8 números; dois papéis não podem ter o mesmo PIN; trocar ou apagar um PIN derruba quem entrou com o antigo.
 - 31/12/2026: fila do bar separada da cozinha. Cada categoria diz para onde vão os pedidos (cozinha ou bar); um envio com comida e bebida vira dois pedidos, um em cada fila, com a conta junta. Tela "Bar" na equipe. O garçom vê se o pronto é prato ou bebida.

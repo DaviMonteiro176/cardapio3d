@@ -153,6 +153,12 @@ BEGIN
   END IF;
 END $$;
 
+-- Maior lado do modelo GLB visto de cima, em milímetros, medido no envio.
+ALTER TABLE pratos ADD COLUMN IF NOT EXISTS modelo_diametro_mm INTEGER;
+
+-- Minutos sem pedido para a mesa aberta aparecer como "parada" (0 desliga o aviso).
+ALTER TABLE restaurantes ADD COLUMN IF NOT EXISTS minutos_mesa_parada INTEGER NOT NULL DEFAULT 60;
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

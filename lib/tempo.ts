@@ -17,6 +17,6 @@ export function mesaParada(
   agora = Date.now(),
   limite = MINUTOS_MESA_PARADA,
 ): boolean {
-  if (!ultimoPedidoEm || pediuConta) return false;
+  if (!ultimoPedidoEm || pediuConta || limite <= 0) return false;
   return minutosDesde(ultimoPedidoEm, agora) >= limite;
 }

@@ -1,12 +1,45 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { foraDeEscala } from "@/lib/medida";
 import type { Categoria, Prato } from "@/lib/cardapio";
 import { formatarReais, lerPreco } from "@/lib/dinheiro";
 import { useConsultaPeriodica } from "../cliente-api";
 import { usarAcao } from "./usarAcao";
 import EnviarFoto from "./EnviarFoto";
 import EnviarModelo from "./EnviarModelo";
+
+const VerNaMesa = dynamic(() => import("../VerNaMesa"), { ssr: false });
+
+/** Prévia do modelo 3D e a medida dele comparada com o diâmetro cadastrado. */
+function PreviaModelo({ prato }: { prato: Prato }) {
+  const [aberta, setAberta] = useState(false);
+  if (!prato.modelo_glb_url) return null;
+  const medido = prato.modelo_diametro_mm === null ? null : prato.modelo_diametro_mm / 10;
+  const fora = medido !== null && foraDeEscala(medido, prato.diametro_cm);
+  return (
+    <div className="pequeno" style={{ marginTop: 8 }}>
+      {medido === null ? (
+        <span className="suave">Não deu para medir o modelo 3D. Confira o tamanho na prévia.</span>
+      ) : (
+        <span className={fora ? "erro" : "suave"}>
+          O modelo 3D mede {medido.toLocaleString("pt-BR")} cm de lado
+          {prato.diametro_cm ? `, e o prato cadastrado tem ${prato.diametro_cm} cm` : ""}.
+          {fora && " Parece fora de escala: no celular o prato vai aparecer com o tamanho do modelo."}
+        </span>
+      )}{" "}
+      <button type="button" onClick={() => setAberta((v) => !v)}>
+        {aberta ? "Fechar prévia" : "Ver prévia do 3D"}
+      </button>
+      {aberta && (
+        <div style={{ position: "relative", marginTop: 8 }}>
+          <VerNaMesa nome={prato.nome} glb={prato.modelo_glb_url} usdz={prato.modelo_usdz_url} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 type CamposPrato = { categoriaId: string; nome: string; descricao: string; preco: string; serve: string; diametroCm: string };
 
@@ -360,6 +393,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                       </button>
                     </span>
                   </div>
+                  <PreviaModelo prato={p} />
                   <Adicionais prato={p} ocupado={ocupado} agir={agir} />
                   </div>
                 ),

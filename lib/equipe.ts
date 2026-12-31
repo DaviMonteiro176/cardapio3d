@@ -10,6 +10,7 @@ import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type Destino, type StatusPedido } from "./pedidos";
 import { apagarArquivo, guardarImagem, guardarModelo, type TipoModelo } from "./arquivos";
 import { conferirPin, hashPin } from "./auth";
+import { diametroDoModelo, medirGlb } from "./medida";
 import { ehPapel, pinValido, type Papel } from "./papeis";
 
 /** Descobre o papel pelo PIN: primeiro o do dono, depois os da equipe. Nulo se nenhum confere. */
@@ -92,6 +93,13 @@ export function podeAvancar(de: string, para: string): boolean {
   return (TRANSICOES[de] ?? []).includes(para as StatusPedido);
 }
 
+export const OPCOES_MESA_PARADA = [0, 30, 45, 60, 90, 120, 180];
+
+async function minutosMesaParada(db: Db, restauranteId: number): Promise<number> {
+  const [r] = await db.query<{ m: number }>("SELECT minutos_mesa_parada AS m FROM restaurantes WHERE id = $1", [restauranteId]);
+  return r?.m ?? 60;
+}
+
 /** Fila de preparo: a da cozinha ou a do bar. */
 export async function painelCozinha(db: Db, restauranteId: number, destino: Destino = "cozinha") {
   const pedidos = await db.query<{
@@ -160,6 +168,7 @@ export async function painelGarcom(db: Db, restauranteId: number) {
   );
   const comItens = await anexarItens(db, pedidos);
   return {
+    minutos_mesa_parada: await minutosMesaParada(db, restauranteId),
     mesas: mesas.map((m) => ({
       ...m,
       chamados: chamados.filter((c) => c.sessao_id === m.sessao_id).map((c) => c.tipo),
@@ -192,7 +201,7 @@ export async function painelCaixa(db: Db, restauranteId: number) {
   const contas = await Promise.all(
     sessoes.map(async (s) => ({ ...s, conta: await calcularConta(db, s.id, s.taxa_servico) })),
   );
-  return { sessoes: contas };
+  return { sessoes: contas, minutos_mesa_parada: await minutosMesaParada(db, restauranteId) };
 }
 
 export async function painelDono(db: Db, restauranteId: number) {
@@ -388,6 +397,12 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       if (linhas.length === 0) throw naoEncontrado("PIN");
       return { ok: true };
     }
+    case "definir_mesa_parada": {
+      const minutos = Number(a.minutos);
+      if (!OPCOES_MESA_PARADA.includes(minutos)) throw new ErroDeNegocio("Tempo de mesa parada inválido.");
+      await db.query("UPDATE restaurantes SET minutos_mesa_parada = $1 WHERE id = $2", [minutos, restauranteId]);
+      return { ok: true, minutos_mesa_parada: minutos };
+    }
     case "definir_virada": {
       const hora = Number(a.hora);
       if (!Number.isInteger(hora) || hora < 0 || hora > 12) throw new ErroDeNegocio("Escolha uma hora de 0 a 12.");
@@ -518,7 +533,7 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (!antes) throw naoEncontrado("Prato");
       await db.query(
-        "UPDATE pratos SET modelo_glb_url = NULL, modelo_usdz_url = NULL WHERE id = $1 AND restaurante_id = $2",
+        "UPDATE pratos SET modelo_glb_url = NULL, modelo_usdz_url = NULL, modelo_diametro_mm = NULL WHERE id = $1 AND restaurante_id = $2",
         [pratoId, restauranteId],
       );
       await apagarArquivo(antes.modelo_glb_url);
@@ -637,10 +652,16 @@ export async function trocarModeloPrato(db: Db, restauranteId: number, pratoIdBr
     [pratoId, restauranteId],
   );
   if (!antes) throw naoEncontrado("Prato");
+  // Mede o GLB antes de guardar: o dono vê se o modelo está no tamanho do prato.
+  const medida = tipo === "glb" ? medirGlb(bytes) : null;
   const url = await guardarModelo(bytes, tipo);
   await db.query(`UPDATE pratos SET ${coluna} = $1 WHERE id = $2 AND restaurante_id = $3`, [url, pratoId, restauranteId]);
+  if (tipo === "glb") {
+    const mm = medida ? Math.round(diametroDoModelo(medida) * 10) : null;
+    await db.query("UPDATE pratos SET modelo_diametro_mm = $1 WHERE id = $2 AND restaurante_id = $3", [mm, pratoId, restauranteId]);
+  }
   await apagarArquivo(antes.url);
-  return { ok: true, url };
+  return { ok: true, url, medida };
 }
 
 /** Fuso usado para dizer a que dia uma venda pertence. (ROADMAP: fuso por restaurante.) */
