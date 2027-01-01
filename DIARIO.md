@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 06h40 (rodada 22): endereço do cliente e editar adicional
+
+- Feito: `lib/endereco.ts`. Li a documentação da Vercel sobre os cabeçalhos da requisição: ela sobrescreve x-forwarded-for e não repassa o que o cliente mandou, para evitar falsificação, e x-vercel-forwarded-for é igual mas não muda com outro proxy na frente. Com `VERCEL=1` (variável que a própria Vercel define), usamos esse. Fora da Vercel, usamos o último item de x-forwarded-for (o que o nosso proxy acrescentou), não o primeiro (que o cliente pode inventar a cada tentativa). O endereço é cortado em 64 caracteres antes de virar chave no banco.
+- Feito: ação `editar_adicional` e botão "Editar" nos adicionais do painel do dono. Pedidos antigos continuam com o nome e o preço da hora.
+- Revisão (segurança): o login usava o primeiro item de x-forwarded-for, que fora da Vercel é escolhido pelo cliente; trocando o valor a cada tentativa, o limite de 5 erros por endereço não pegava. (O limite de 30 por restaurante já segurava o pior.) Coberto acima.
+- Testes: 120 passando (3 novos), build e teste de fumaça ok.
+- Próximo: reordenar adicionais; faxina de arquivos órfãos.
+
 ## 01/01/2027, 03h40 (rodada 21): miniatura da foto
 
 - Feito: `pratos.miniatura_url`. No envio, o navegador faz duas versões (1600 px e 480 px); a rota de foto aceita o campo "miniatura" (até 300 KB, tipo conferido pelos bytes). A lista do cardápio usa a miniatura, e o detalhe do prato usa a grande. Trocar ou remover a foto apaga as duas. Sem miniatura (navegador que não reduz), a lista usa a foto grande, como antes.

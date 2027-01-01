@@ -273,6 +273,15 @@ async function reordenar(
 }
 
 /** Lê e valida os campos de um prato vindos do painel do dono. */
+function lerCamposAdicional(a: Record<string, unknown>) {
+  const nome = String(a.nome ?? "").trim().slice(0, 60);
+  if (!nome) throw new ErroDeNegocio("Dê um nome ao adicional.");
+  const preco = Number(a.precoCentavos);
+  // Até R$ 1.000 por adicional: mais que isso é quase sempre erro de digitação.
+  if (!Number.isInteger(preco) || preco < 0 || preco > 100_000) throw new ErroDeNegocio("Preço do adicional inválido.");
+  return { nome, preco };
+}
+
 export function lerCamposPrato(a: Record<string, unknown>) {
   const nome = String(a.nome ?? "").trim().slice(0, 80);
   if (!nome) throw new ErroDeNegocio("Dê um nome ao prato.");
@@ -428,13 +437,21 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       // Vale para os próximos pedidos. Os que já estão numa fila ficam nela.
       return { ok: true };
     }
+    case "editar_adicional": {
+      const adicionalId = inteiroPositivo(a.adicionalId, "Adicional");
+      const { nome, preco } = lerCamposAdicional(a);
+      // Pedidos já feitos guardam o nome e o preço antigos; a mudança vale daqui para a frente.
+      const linhas = await db.query(
+        `UPDATE adicionais ad SET nome = $1, preco_centavos = $2 FROM pratos p
+          WHERE ad.id = $3 AND p.id = ad.prato_id AND p.restaurante_id = $4 RETURNING ad.id`,
+        [nome, preco, adicionalId, restauranteId],
+      );
+      if (linhas.length === 0) throw naoEncontrado("Adicional");
+      return { ok: true };
+    }
     case "criar_adicional": {
       const pratoId = inteiroPositivo(a.pratoId, "Prato");
-      const nome = String(a.nome ?? "").trim().slice(0, 60);
-      if (!nome) throw new ErroDeNegocio("Dê um nome ao adicional.");
-      const preco = Number(a.precoCentavos);
-      // Até R$ 1.000 por adicional: mais que isso é quase sempre erro de digitação.
-      if (!Number.isInteger(preco) || preco < 0 || preco > 100_000) throw new ErroDeNegocio("Preço do adicional inválido.");
+      const { nome, preco } = lerCamposAdicional(a);
       const [prato] = await db.query<{ id: number }>(
         "SELECT id FROM pratos WHERE id = $1 AND restaurante_id = $2",
         [pratoId, restauranteId],

@@ -243,6 +243,22 @@ function Adicionais({
           <li key={a.id} style={{ opacity: a.disponivel ? 1 : 0.6 }}>
             {a.nome} · + {formatarReais(a.preco_centavos)}
             {!a.disponivel && " · pausado"}{" "}
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => {
+                const novoNome = prompt("Nome do adicional", a.nome);
+                if (novoNome === null) return;
+                const novoPreco = prompt("Preço (ex.: 4,50)", (a.preco_centavos / 100).toFixed(2).replace(".", ","));
+                if (novoPreco === null) return;
+                const centavos = lerPreco(novoPreco);
+                if (centavos === null) return setAviso("Preço inválido. Use, por exemplo, 4,50.");
+                setAviso(null);
+                agir({ acao: "editar_adicional", adicionalId: a.id, nome: novoNome, precoCentavos: centavos });
+              }}
+            >
+              Editar
+            </button>{" "}
             <button type="button" disabled={ocupado} onClick={() => agir({ acao: "alternar_adicional", adicionalId: a.id })}>
               {a.disponivel ? "Acabou" : "Voltou"}
             </button>{" "}

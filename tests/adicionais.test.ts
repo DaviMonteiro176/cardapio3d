@@ -168,3 +168,26 @@ describe("busca no cardápio do cliente", async () => {
     expect(filtrarCardapio(cardapio, "cerveja").map((c) => c.nome)).toEqual(["Bebidas"]);
   });
 });
+
+describe("editar adicional", () => {
+  it("muda nome e preço para os próximos pedidos, sem mexer nos antigos", async () => {
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const batata = pratos["Batata frita"].id;
+    const antes = await criarPedido(db, "demo-mesa-5", { itens: [{ pratoId: batata, quantidade: 1, adicionais: [bacon] }] });
+    await executarAcao(db, restauranteId, { acao: "editar_adicional", adicionalId: bacon, nome: "Bacon crocante", precoCentavos: 1200 });
+    const cardapio = await buscarCardapio(db, restauranteId);
+    const novo = cardapio.flatMap((c) => c.pratos).find((p) => p.id === batata)!.adicionais.find((x) => x.id === bacon)!;
+    expect(novo).toMatchObject({ nome: "Bacon crocante", preco_centavos: 1200 });
+    const conta = await calcularConta(db, antes.sessaoId, false);
+    expect(conta.itens[0].nome).toBe("Batata frita (+ Cheddar e bacon)");
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro3', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(
+      executarAcao(db, outro.id, { acao: "editar_adicional", adicionalId: bacon, nome: "X", precoCentavos: 1 }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "editar_adicional", adicionalId: bacon, nome: "", precoCentavos: 1 }),
+    ).rejects.toThrow(/nome/);
+  });
+});

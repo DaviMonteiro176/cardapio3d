@@ -180,3 +180,23 @@ describe("esquema com trava", async () => {
     expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM adicionais"))[0].n).toBe(3);
   });
 });
+
+describe("endereço do cliente para o limite de login", async () => {
+  const { enderecoDoCliente } = await import("@/lib/endereco");
+  const h = (o: Record<string, string>) => new Headers(o);
+
+  it("na Vercel, confia no cabeçalho que a Vercel escreve", () => {
+    const vercel = { VERCEL: "1" };
+    expect(enderecoDoCliente(h({ "x-vercel-forwarded-for": "200.1.1.1", "x-forwarded-for": "9.9.9.9" }), vercel)).toBe("200.1.1.1");
+    expect(enderecoDoCliente(h({ "x-forwarded-for": "200.1.1.1" }), vercel)).toBe("200.1.1.1");
+  });
+
+  it("fora da Vercel, usa o endereço que o proxy acrescentou, não o que o cliente inventou", () => {
+    // O cliente manda "1.2.3.4" e o nginx acrescenta o endereço real no fim.
+    expect(enderecoDoCliente(h({ "x-forwarded-for": "1.2.3.4, 200.2.2.2" }), {})).toBe("200.2.2.2");
+    expect(enderecoDoCliente(h({ "x-real-ip": "200.3.3.3" }), {})).toBe("200.3.3.3");
+    expect(enderecoDoCliente(h({}), {})).toBe("local");
+    // Cabeçalho enorme não vira chave enorme no banco.
+    expect(enderecoDoCliente(h({ "x-forwarded-for": "x".repeat(500) }), {}).length).toBe(64);
+  });
+});
