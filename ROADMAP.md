@@ -24,7 +24,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
 - [ ] Vendas: tempo de preparo separado por fila (cozinha e bar) e por prato, para achar o gargalo.
 - [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
-- [ ] Gerar uma miniatura menor (400 px) da foto para a lista do cardápio, e a grande só no detalhe do prato.
+- [ ] Faxina de arquivos órfãos no disco (fotos e 3D sem prato), rodando de vez em quando.
+- [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
@@ -63,6 +64,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 01/01/2027: miniatura da foto (480 px) feita no navegador e usada na lista do cardápio; a foto grande fica para o detalhe. Apagar uma categoria agora apaga do disco as fotos e os 3D dos pratos arquivados dela.
 - 01/01/2027: tempo de preparo conta a partir da aprovação da mesa (coluna nova com a hora em que o pedido entrou na fila), sem somar a espera do garçom. O cliente é avisado quando um prato ou adicional do carrinho guardado saiu porque acabou.
 - 31/12/2026: busca no cardápio do cliente (sem acento, por nome, descrição ou categoria, aparece com mais de 8 pratos). Tela da cozinha e do bar fica acesa enquanto aberta e mostra uma faixa piscando com as mesas de pedido novo. Aviso de que o USDZ do iPhone não muda ao ajustar a escala do GLB.
 - 31/12/2026: foto reduzida no navegador antes do envio (lado maior até 1600 px, em JPG), o que aceita foto de celular de mais de 3 MB e converte WebP e HEIC para JPG, que a foto plana em escala aceita. Número de conexões do banco configurável para a Vercel.

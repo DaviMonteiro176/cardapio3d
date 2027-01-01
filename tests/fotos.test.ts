@@ -77,6 +77,31 @@ describe("foto do prato", () => {
     expect(await lerArquivo(nomeLocal(a.foto_url)!)).toBeNull();
   });
 
+  it("guarda a miniatura para a lista e apaga as duas ao trocar e ao remover", async () => {
+    const a = await trocarFotoPrato(db, restauranteId, pratoId, PNG, JPG);
+    expect(a.miniatura_url).toMatch(/\.jpg$/);
+    const prato = (await buscarCardapio(db, restauranteId))[0].pratos[0];
+    expect(prato.miniatura_url).toBe(a.miniatura_url);
+    // Troca sem miniatura: a antiga vai embora e a lista usa a foto grande.
+    const b = await trocarFotoPrato(db, restauranteId, pratoId, JPG);
+    expect(b.miniatura_url).toBeNull();
+    expect(await lerArquivo(nomeLocal(a.miniatura_url)!)).toBeNull();
+    const c = await trocarFotoPrato(db, restauranteId, pratoId, PNG, PNG);
+    await executarAcao(db, restauranteId, { acao: "remover_foto", pratoId });
+    expect(await lerArquivo(nomeLocal(c.miniatura_url)!)).toBeNull();
+    await expect(trocarFotoPrato(db, restauranteId, pratoId, PNG, new Uint8Array(400 * 1024))).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("apagar a categoria apaga do disco as fotos dos pratos arquivados dela", async () => {
+    const [cat] = await db.query<{ categoria_id: number }>("SELECT categoria_id FROM pratos WHERE id = $1", [pratoId]);
+    const f = await trocarFotoPrato(db, restauranteId, pratoId, PNG, JPG);
+    const irmaos = await db.query<{ id: number }>("SELECT id FROM pratos WHERE categoria_id = $1", [cat.categoria_id]);
+    for (const p of irmaos) await executarAcao(db, restauranteId, { acao: "arquivar_prato", pratoId: p.id });
+    await executarAcao(db, restauranteId, { acao: "apagar_categoria", categoriaId: cat.categoria_id });
+    expect(await lerArquivo(nomeLocal(f.foto_url)!)).toBeNull();
+    expect(await lerArquivo(nomeLocal(f.miniatura_url)!)).toBeNull();
+  });
+
   it("recusa arquivo que não é imagem, vazio ou grande demais, sem gravar nada", async () => {
     const antes = readdirSync(pasta).length;
     await expect(trocarFotoPrato(db, restauranteId, pratoId, new TextEncoder().encode("oi"))).rejects.toMatchObject({ status: 415 });

@@ -15,16 +15,19 @@ export function tamanhoReduzido(largura: number, altura: number, maximo = LADO_M
 }
 
 /** Vale a pena reduzir? Foto pequena em JPG ou PNG vai como está. */
-export function precisaReduzir(tipo: string, bytes: number, largura: number, altura: number): boolean {
+export function precisaReduzir(tipo: string, bytes: number, largura: number, altura: number, maximo = LADO_MAXIMO): boolean {
   if (tipo !== "image/jpeg" && tipo !== "image/png") return true;
-  return bytes > 1024 * 1024 || Math.max(largura, altura) > LADO_MAXIMO;
+  return bytes > 1024 * 1024 || Math.max(largura, altura) > maximo;
 }
+
+/** Lado maior da miniatura usada na lista do cardápio (tela de celular com densidade 2x). */
+export const LADO_MINIATURA = 480;
 
 /**
  * Devolve o arquivo reduzido, ou o original se o navegador não conseguir abrir a
  * imagem (aí o servidor decide). Respeita a rotação da foto do celular.
  */
-export async function reduzirFoto(arquivo: File): Promise<File> {
+export async function reduzirFoto(arquivo: File, maximo = LADO_MAXIMO): Promise<File> {
   let imagem: ImageBitmap;
   try {
     imagem = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
@@ -32,8 +35,8 @@ export async function reduzirFoto(arquivo: File): Promise<File> {
     return arquivo;
   }
   try {
-    if (!precisaReduzir(arquivo.type, arquivo.size, imagem.width, imagem.height)) return arquivo;
-    const { largura, altura } = tamanhoReduzido(imagem.width, imagem.height);
+    if (!precisaReduzir(arquivo.type, arquivo.size, imagem.width, imagem.height, maximo)) return arquivo;
+    const { largura, altura } = tamanhoReduzido(imagem.width, imagem.height, maximo);
     const tela = document.createElement("canvas");
     tela.width = largura;
     tela.height = altura;

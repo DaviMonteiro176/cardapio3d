@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { TAMANHO_MAXIMO_FOTO } from "@/lib/arquivos";
+import { TAMANHO_MAXIMO_FOTO, TAMANHO_MAXIMO_MINIATURA } from "@/lib/arquivos";
 import { trocarFotoPrato } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
 import { exigirEquipe, respostaDeErro } from "@/lib/servidor";
@@ -10,7 +10,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const { slug } = await params;
     const { db, restaurante } = await exigirEquipe(slug, "cardapio");
     const tamanho = Number(req.headers.get("content-length") ?? 0);
-    if (tamanho > TAMANHO_MAXIMO_FOTO + 64 * 1024) throw new ErroDeNegocio("A foto passa de 3 MB. Envie uma menor.", 413);
+    if (tamanho > TAMANHO_MAXIMO_FOTO + TAMANHO_MAXIMO_MINIATURA + 64 * 1024) throw new ErroDeNegocio("A foto passa de 3 MB. Envie uma menor.", 413);
     let form: FormData;
     try {
       form = await req.formData();
@@ -20,7 +20,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const arquivo = form.get("foto");
     if (!(arquivo instanceof File)) throw new ErroDeNegocio("Escolha uma foto.");
     const bytes = new Uint8Array(await arquivo.arrayBuffer());
-    return NextResponse.json(await trocarFotoPrato(db, restaurante.id, form.get("pratoId"), bytes));
+    const mini = form.get("miniatura");
+    const miniatura = mini instanceof File ? new Uint8Array(await mini.arrayBuffer()) : null;
+    return NextResponse.json(await trocarFotoPrato(db, restaurante.id, form.get("pratoId"), bytes, miniatura));
   } catch (e) {
     return respostaDeErro(e);
   }

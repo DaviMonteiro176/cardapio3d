@@ -170,6 +170,9 @@ CREATE TABLE IF NOT EXISTS tentativas_login (
 -- e não da hora do pedido, para não somar a espera pela aprovação do garçom.
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS recebido_em TIMESTAMPTZ;
 
+-- Miniatura da foto (uns 480 px) para a lista do cardápio; a foto grande fica para o detalhe.
+ALTER TABLE pratos ADD COLUMN IF NOT EXISTS miniatura_url TEXT;
+
 -- O Postgres não cria índice para chave estrangeira sozinho. Estas são as buscas de toda hora.
 CREATE INDEX IF NOT EXISTS itens_por_pedido ON itens_pedido (pedido_id);
 CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);

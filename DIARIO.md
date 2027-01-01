@@ -2,6 +2,13 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 03h40 (rodada 21): miniatura da foto
+
+- Feito: `pratos.miniatura_url`. No envio, o navegador faz duas versões (1600 px e 480 px); a rota de foto aceita o campo "miniatura" (até 300 KB, tipo conferido pelos bytes). A lista do cardápio usa a miniatura, e o detalhe do prato usa a grande. Trocar ou remover a foto apaga as duas. Sem miniatura (navegador que não reduz), a lista usa a foto grande, como antes.
+- Revisão (telas do cliente e arquivos): apagar uma categoria apagava os pratos arquivados dela no banco, mas deixava as fotos e os modelos 3D deles perdidos no disco. Agora os arquivos vão junto.
+- Testes: 117 passando (2 novos), build e teste de fumaça ok.
+- Próximo: endereço do cliente confiável atrás da Vercel; faxina de arquivos órfãos.
+
 ## 01/01/2027, 00h40 (rodada 20): preparo desde a aprovação e aviso no carrinho
 
 - Feito: `pedidos.recebido_em`, gravado quando o pedido entra na fila (na criação, se a mesa já está aprovada; na aprovação do garçom, se não). As vendas medem o preparo de `recebido_em` até `pronto_em` (pedidos antigos, sem a coluna, usam a hora do pedido). Antes, uma mesa que esperou 30 minutos pela aprovação parecia ter levado 30 minutos a mais na cozinha.

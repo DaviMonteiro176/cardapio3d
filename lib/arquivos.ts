@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { ErroDeNegocio } from "./erros";
 
 export const TAMANHO_MAXIMO_FOTO = 3 * 1024 * 1024; // 3 MB
+export const TAMANHO_MAXIMO_MINIATURA = 300 * 1024; // 300 KB
 export const TAMANHO_MAXIMO_MODELO = 15 * 1024 * 1024; // 15 MB
 const PREFIXO_URL = "/api/arquivos/";
 const NOME_VALIDO = /^[a-f0-9]{24}\.(jpg|png|webp|glb|usdz)$/;

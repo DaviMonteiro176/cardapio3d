@@ -33,8 +33,10 @@ export function iniciais(nome: string): string {
 function FotoPrato({ prato, grande = false }: { prato: Prato; grande?: boolean }) {
   const estilo = grande ? { width: "100%", height: 220 } : undefined;
   if (prato.foto_url) {
+    // Na lista, a miniatura (leve no 4G); no detalhe, a foto grande.
+    const src = grande ? prato.foto_url : (prato.miniatura_url ?? prato.foto_url);
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className="prato-foto" style={estilo} src={prato.foto_url} alt={prato.nome} loading="lazy" />;
+    return <img className="prato-foto" style={estilo} src={src} alt={prato.nome} loading="lazy" />;
   }
   return (
     <div className="prato-foto" style={estilo} aria-hidden>

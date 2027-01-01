@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { reduzirFoto } from "./reduzirFoto";
+import { LADO_MINIATURA, reduzirFoto } from "./reduzirFoto";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
@@ -33,6 +33,9 @@ export default function EnviarFoto({
       const form = new FormData();
       form.append("pratoId", String(pratoId));
       form.append("foto", arquivo);
+      // Miniatura para a lista do cardápio. Se o navegador não reduzir (volta o mesmo arquivo), vai sem.
+      const miniatura = await reduzirFoto(original, LADO_MINIATURA);
+      if (miniatura !== original && miniatura.size <= 300 * 1024) form.append("miniatura", miniatura);
       const res = await fetch(`/api/equipe/${slug}/foto`, { method: "POST", body: form });
       const corpo = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(corpo.erro ?? "Não foi possível enviar a foto.");

@@ -8,7 +8,15 @@ import type { Db } from "./db";
 import { buscarCardapio } from "./cardapio";
 import { ErroDeNegocio, naoEncontrado } from "./erros";
 import { anexarItens, calcularConta, criarPedido, MAX_ADICIONAIS, type Destino, type StatusPedido } from "./pedidos";
-import { apagarArquivo, guardarImagem, guardarModelo, lerArquivo, nomeLocal, type TipoModelo } from "./arquivos";
+import {
+  apagarArquivo,
+  guardarImagem,
+  guardarModelo,
+  lerArquivo,
+  nomeLocal,
+  TAMANHO_MAXIMO_MINIATURA,
+  type TipoModelo,
+} from "./arquivos";
 import { conferirPin, hashPin } from "./auth";
 import { diametroDoModelo, foraDeEscala, medirGlb, reescalarGlb } from "./medida";
 import { ehPapel, pinValido, type Papel } from "./papeis";
@@ -516,13 +524,17 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
     }
     case "remover_foto": {
       const pratoId = inteiroPositivo(a.pratoId, "Prato");
-      const [antes] = await db.query<{ foto_url: string | null }>(
-        "SELECT foto_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
+      const [antes] = await db.query<{ foto_url: string | null; miniatura_url: string | null }>(
+        "SELECT foto_url, miniatura_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
         [pratoId, restauranteId],
       );
       if (!antes) throw naoEncontrado("Prato");
-      await db.query("UPDATE pratos SET foto_url = NULL WHERE id = $1 AND restaurante_id = $2", [pratoId, restauranteId]);
+      await db.query("UPDATE pratos SET foto_url = NULL, miniatura_url = NULL WHERE id = $1 AND restaurante_id = $2", [
+        pratoId,
+        restauranteId,
+      ]);
       await apagarArquivo(antes.foto_url);
+      await apagarArquivo(antes.miniatura_url);
       return { ok: true };
     }
     case "corrigir_escala": {
@@ -624,7 +636,14 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
         throw new ErroDeNegocio("Só dá para apagar categoria sem pratos. Mova ou arquive os pratos dela antes.", 409);
       }
       // Pratos arquivados da categoria vão junto; os pedidos antigos guardam nome e preço.
+      // Os arquivos deles (fotos e 3D) também, para não ficarem perdidos no disco.
+      const arquivos = await db.query<{ url: string }>(
+        `SELECT unnest(ARRAY[foto_url, miniatura_url, modelo_glb_url, modelo_usdz_url]) AS url
+           FROM pratos WHERE categoria_id = $1 AND restaurante_id = $2`,
+        [categoriaId, restauranteId],
+      );
       await db.query("DELETE FROM categorias WHERE id = $1 AND restaurante_id = $2", [categoriaId, restauranteId]);
+      for (const { url } of arquivos) await apagarArquivo(url);
       return { ok: true };
     }
     case "criar_mesa": {
@@ -653,17 +672,32 @@ export async function buscarRestaurantePorSlug(db: Db, slug: string) {
  * Troca a foto de um prato. Confere o dono do prato antes de gravar o arquivo
  * e apaga a foto antiga depois que a nova já está salva.
  */
-export async function trocarFotoPrato(db: Db, restauranteId: number, pratoIdBruto: unknown, bytes: Uint8Array) {
+export async function trocarFotoPrato(
+  db: Db,
+  restauranteId: number,
+  pratoIdBruto: unknown,
+  bytes: Uint8Array,
+  miniatura?: Uint8Array | null,
+) {
   const pratoId = inteiroPositivo(pratoIdBruto, "Prato");
-  const [antes] = await db.query<{ foto_url: string | null }>(
-    "SELECT foto_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
+  const [antes] = await db.query<{ foto_url: string | null; miniatura_url: string | null }>(
+    "SELECT foto_url, miniatura_url FROM pratos WHERE id = $1 AND restaurante_id = $2",
     [pratoId, restauranteId],
   );
   if (!antes) throw naoEncontrado("Prato");
+  if (miniatura && miniatura.length > TAMANHO_MAXIMO_MINIATURA) throw new ErroDeNegocio("Miniatura grande demais.", 413);
   const url = await guardarImagem(bytes);
-  await db.query("UPDATE pratos SET foto_url = $1 WHERE id = $2 AND restaurante_id = $3", [url, pratoId, restauranteId]);
+  // Sem miniatura (navegador antigo), a lista usa a foto grande.
+  const urlMiniatura = miniatura?.length ? await guardarImagem(miniatura) : null;
+  await db.query("UPDATE pratos SET foto_url = $1, miniatura_url = $2 WHERE id = $3 AND restaurante_id = $4", [
+    url,
+    urlMiniatura,
+    pratoId,
+    restauranteId,
+  ]);
   await apagarArquivo(antes.foto_url);
-  return { ok: true, foto_url: url };
+  await apagarArquivo(antes.miniatura_url);
+  return { ok: true, foto_url: url, miniatura_url: urlMiniatura };
 }
 
 /**
