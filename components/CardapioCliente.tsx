@@ -355,7 +355,17 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
               {modoGarcom ? "Nome do cliente (opcional)" : "Seu nome (para o garçom saber de quem é)"}
             </label>
             <input id="nome" value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ana" />
-            {erro && <p className="erro">{erro}</p>}
+            {erro && (
+              <p className="erro">
+                {erro}
+                {!modoGarcom && /acabou de ser enviado/.test(erro) && (
+                  <>
+                    {" "}
+                    <Link href={`/m/${token}/pedido`}>Ver os pedidos da mesa</Link>
+                  </>
+                )}
+              </p>
+            )}
             {!modoGarcom && <p className="suave pequeno">O pagamento é feito no caixa ou com o garçom, como de costume.</p>}
             <button
               className="primario"

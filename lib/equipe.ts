@@ -887,6 +887,17 @@ export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unkn
         AND ${noDia("p.criado_em")}`,
     [restauranteId, data, virada],
   );
+  // O mesmo tempo, separado por fila: mostra se o gargalo é a cozinha ou o bar.
+  const porFila = await db.query<{ destino: Destino; minutos: number; pedidos: number }>(
+    `SELECT p.destino, AVG(EXTRACT(EPOCH FROM (p.pronto_em - COALESCE(p.recebido_em, p.criado_em))) / 60)::float8 AS minutos,
+            COUNT(*)::int AS pedidos
+       FROM pedidos p JOIN sessoes_mesa s ON s.id = p.sessao_id JOIN mesas m ON m.id = s.mesa_id
+      WHERE m.restaurante_id = $1 AND p.pronto_em IS NOT NULL
+        AND ${noDia("p.criado_em")}
+      GROUP BY p.destino
+      ORDER BY p.destino DESC`,
+    [restauranteId, data, virada],
+  );
   const total = porForma.reduce((t, f) => t + Number(f.total_centavos), 0);
   const mesas = porForma.reduce((t, f) => t + f.mesas, 0);
   return {
@@ -899,6 +910,7 @@ export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unkn
     pratos: pratos.map((p) => ({ ...p, total_centavos: Number(p.total_centavos) })),
     preparo_medio_minutos: preparo?.minutos === null || preparo?.minutos === undefined ? null : Math.round(Number(preparo.minutos)),
     pedidos_com_preparo: preparo?.pedidos ?? 0,
+    preparo_por_fila: porFila.map((f) => ({ destino: f.destino, minutos: Math.round(Number(f.minutos)), pedidos: f.pedidos })),
   };
 }
 
@@ -926,6 +938,7 @@ export function vendasEmCsv(v: Awaited<ReturnType<typeof vendasDoDia>>): string 
     ["Mesas fechadas", v.mesas_fechadas],
     ["Ticket médio (R$)", reaisCsv(v.ticket_medio_centavos)],
     ["Tempo médio de preparo (min)", v.preparo_medio_minutos ?? ""],
+    ...v.preparo_por_fila.map((f) => [`Preparo na ${f.destino === "bar" ? "fila do bar" : "cozinha"} (min)`, f.minutos]),
     [],
     ["Forma de pagamento", "Mesas", "Total (R$)"],
     ...v.por_forma.map((f) => [NOMES_FORMA[f.forma] ?? f.forma, f.mesas, reaisCsv(f.total_centavos)]),

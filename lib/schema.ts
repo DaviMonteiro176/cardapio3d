@@ -179,4 +179,7 @@ CREATE INDEX IF NOT EXISTS chamados_por_sessao ON chamados (sessao_id, status);
 CREATE INDEX IF NOT EXISTS pratos_por_restaurante ON pratos (restaurante_id, categoria_id);
 CREATE INDEX IF NOT EXISTS categorias_por_restaurante ON categorias (restaurante_id);
 CREATE INDEX IF NOT EXISTS sessoes_por_mesa ON sessoes_mesa (mesa_id, status);
+-- Vendas do dia filtram por data: sem estes índices, o banco lê todas as mesas e pedidos já fechados.
+CREATE INDEX IF NOT EXISTS sessoes_fechadas_por_data ON sessoes_mesa (fechada_em) WHERE status = 'fechada';
+CREATE INDEX IF NOT EXISTS pedidos_por_data ON pedidos (criado_em);
 `;

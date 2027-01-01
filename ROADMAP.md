@@ -21,7 +21,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
 - [ ] Modo "tela cheia" da cozinha, com letras maiores e sem o menu, para tablet na parede.
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
-- [ ] Vendas: tempo de preparo separado por fila (cozinha e bar) e por prato, para achar o gargalo.
+- [ ] Vendas: tempo de preparo por prato, para achar o prato que atrasa a cozinha.
 - [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
 - [ ] Coluna própria para ligar as partes do mesmo envio (hoje a ligação é pela mesma hora da transação, que funciona porque a mesa fica travada).
 - [ ] Rodar a faxina de arquivos sozinha, de vez em quando (hoje é pelo botão do dono).
@@ -29,7 +29,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
-- [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
 - [ ] Destino por prato, além do da categoria (ex.: caipirinha na categoria Petiscos indo para o bar).
 - [ ] Mais filas configuráveis (ex.: sobremesas, churrasqueira), não só cozinha e bar.
@@ -63,6 +62,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 01/01/2027: vendas mostram o tempo de preparo da cozinha e do bar separados (na tela e na planilha). No erro de pedido repetido, o cliente tem um atalho para ver os pedidos da mesa. Índices por data para as consultas de vendas.
 - 01/01/2027: botão "Limpar fotos e 3D sem uso" no cardápio do dono (apaga só arquivos sem prato e com mais de uma hora). Texto de ajuda do envio de foto atualizado para a redução automática.
 - 01/01/2027: o garçom vê prato e bebida prontos da mesma mesa num card só e entrega tudo com um toque. A troca de estado do pedido só vale se ele ainda estiver no estado que a tela viu.
 - 01/01/2027: a cozinha vê se a bebida da mesma mesa já está pronta no bar (e o bar vê a comida), para o garçom levar tudo junto. O dono copia os adicionais de um prato para outro.

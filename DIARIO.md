@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 21h40 (rodada 27): preparo por fila e atalho no erro
+
+- Feito: `vendasDoDia` devolve `preparo_por_fila` (cozinha e bar, com minutos e número de pedidos). A tela de vendas mostra "Cozinha: 25 min · Bar: 4 min" quando há as duas filas, e a planilha ganha uma linha para cada.
+- Feito: quando o servidor barra o pedido repetido, a mensagem de erro no carrinho do cliente traz o link "Ver os pedidos da mesa".
+- Revisão (banco): as consultas de vendas filtram por data, mas não havia índice por data; com meses de uso, o banco leria todas as mesas e pedidos antigos. Criei um índice parcial em `sessoes_mesa(fechada_em)` para as mesas fechadas e outro em `pedidos(criado_em)`.
+- Testes: 127 passando (1 novo, 1 ampliado), build e teste de fumaça ok.
+- Próximo: tempo de preparo por prato; medir o USDZ.
+
 ## 01/01/2027, 18h40 (rodada 26): faxina de arquivos sem uso
 
 - Feito: `lib/faxina.ts` lista a pasta de arquivos, junta todos os endereços que os pratos usam (foto, miniatura, GLB e USDZ, de todos os restaurantes) e apaga só os arquivos com o nome que o sistema gera, sem uso e com mais de uma hora (para não pegar um envio que está acontecendo). Ação `faxina_arquivos`, só do dono, e botão "Limpar fotos e 3D sem uso" no cardápio.

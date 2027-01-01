@@ -15,6 +15,7 @@ type Vendas = {
   pratos: { nome: string; quantidade: number; total_centavos: number }[];
   preparo_medio_minutos: number | null;
   pedidos_com_preparo: number;
+  preparo_por_fila: { destino: "cozinha" | "bar"; minutos: number; pedidos: number }[];
 };
 
 const FORMAS: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
@@ -87,6 +88,13 @@ export default function PainelVendas({ slug }: { slug: string }) {
               <span className="suave pequeno">Tempo médio até o prato ficar pronto</span>
               <div className="total">{dados.preparo_medio_minutos === null ? "Sem dados" : `${dados.preparo_medio_minutos} min`}</div>
               {dados.pedidos_com_preparo > 0 && <span className="suave pequeno">{dados.pedidos_com_preparo} pedidos</span>}
+              {dados.preparo_por_fila.length > 1 && (
+                <div className="suave pequeno">
+                  {dados.preparo_por_fila
+                    .map((f) => `${f.destino === "bar" ? "Bar" : "Cozinha"}: ${f.minutos} min`)
+                    .join(" · ")}
+                </div>
+              )}
             </div>
           </div>
 

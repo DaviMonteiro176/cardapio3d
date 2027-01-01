@@ -658,10 +658,26 @@ describe("vendas do dia", () => {
     await db.query("UPDATE pedidos SET criado_em = now() WHERE id = $1", [r.pedidoId]); // mantém no dia de hoje
     const v = await vendasDoDia(db, restauranteId, hoje());
     expect(v.preparo_medio_minutos).toBe(12);
+    expect(v.preparo_por_fila).toEqual([{ destino: "cozinha", minutos: 12, pedidos: 1 }]);
     // Pedido de mesa já aprovada entra na fila na hora.
     const depois = await pedir("demo-mesa-5", [["Suco de laranja", 1]]);
     const [q] = await db.query<{ ok: boolean }>("SELECT recebido_em IS NOT NULL AS ok FROM pedidos WHERE id = $1", [depois.pedidoId]);
     expect(q.ok).toBe(true);
+  });
+
+  it("tempo de preparo separado por fila mostra se o gargalo é a cozinha ou o bar", async () => {
+    const r = await pedir("demo-mesa-6", [["Tropeiro", 1], ["Cerveja 600 ml", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const [cozinha, bar] = r.pedidoIds;
+    await db.query("UPDATE pedidos SET recebido_em = now() - interval '25 minutes' WHERE id = $1", [cozinha]);
+    await db.query("UPDATE pedidos SET recebido_em = now() - interval '4 minutes' WHERE id = $1", [bar]);
+    for (const id of r.pedidoIds) await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: id, status: "pronto" });
+    const v = await vendasDoDia(db, restauranteId, hoje());
+    expect(v.preparo_por_fila).toEqual([
+      { destino: "cozinha", minutos: 25, pedidos: 1 },
+      { destino: "bar", minutos: 4, pedidos: 1 },
+    ]);
+    expect(vendasEmCsv(v)).toContain('"Preparo na cozinha (min)";"25"');
   });
 
   it("o dia de trabalho vira às 5h: a madrugada conta no dia anterior", async () => {
