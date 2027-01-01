@@ -2,6 +2,13 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 15h40 (rodada 25): entregar tudo de uma vez
+
+- Feito: `agruparPorMesa` junta os prontos por mesa na tela do garçom: um card com "Cozinha: ..." e "Bar: ...", e o botão "Entreguei tudo na mesa". Ação nova `entregar_pedidos` (tudo ou nada, numa transação, só pedidos prontos do restaurante). O garçom pode usá-la; a regra foi acrescentada em `lib/papeis.ts`.
+- Revisão (equipe): `avancar_pedido` lia o estado, conferia a transição e gravava sem olhar se o estado tinha mudado no meio. Com a cozinha e o garçom tocando ao mesmo tempo, um podia passar por cima do outro. Agora o UPDATE exige o estado lido e devolve 409 se mudou. Um teste de concorrência de verdade (duas conexões) fica para o Postgres real, no ROADMAP.
+- Testes: 125 passando (2 novos), build e teste de fumaça ok.
+- Próximo: faxina de arquivos órfãos; medir o USDZ.
+
 ## 01/01/2027, 12h40 (rodada 24): a outra metade do pedido e copiar adicionais
 
 - Feito: `painelCozinha` devolve `outra_fila`, a situação da outra parte do mesmo envio (mesma sessão, mesma hora, outra fila). A cozinha vê "A bebida desta mesa já está pronta" em verde, ou "está na fila"/"em preparo"; o bar vê o mesmo sobre a comida.

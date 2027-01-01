@@ -360,13 +360,36 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (!p) throw naoEncontrado("Pedido");
       if (!podeAvancar(p.status, para)) throw new ErroDeNegocio("Esse pedido não pode ir para esse estado.", 409);
-      await db.query(
+      // Só muda se ainda estiver no estado que lemos: dois toques ao mesmo tempo (cozinha
+      // e garçom, ou clique duplo) não passam o pedido por cima do outro.
+      const mudou = await db.query(
         `UPDATE pedidos SET status = $1, atualizado_em = now(),
                 pronto_em = CASE WHEN $1 = 'pronto' THEN now() ELSE pronto_em END
-          WHERE id = $2`,
-        [para, p.id],
+          WHERE id = $2 AND status = $3 RETURNING id`,
+        [para, p.id, p.status],
       );
+      if (mudou.length === 0) throw new ErroDeNegocio("Esse pedido acabou de mudar. A tela vai atualizar.", 409);
       return { ok: true };
+    }
+    case "entregar_pedidos": {
+      // O garçom leva prato e bebida prontos da mesma mesa de uma vez.
+      if (!Array.isArray(a.pedidoIds) || a.pedidoIds.length === 0 || a.pedidoIds.length > 20) {
+        throw new ErroDeNegocio("Pedidos inválidos.");
+      }
+      const ids = [...new Set(a.pedidoIds.map((v) => inteiroPositivo(v, "Pedido")))];
+      return db.transaction(async (tx) => {
+        const linhas = await tx.query<{ id: number }>(
+          `UPDATE pedidos p SET status = 'entregue', atualizado_em = now()
+             FROM sessoes_mesa s, mesas m
+            WHERE p.id = ANY($1::int[]) AND p.status = 'pronto'
+              AND s.id = p.sessao_id AND m.id = s.mesa_id AND m.restaurante_id = $2
+            RETURNING p.id`,
+          [ids, restauranteId],
+        );
+        // Tudo ou nada: se algum não é deste restaurante ou não está pronto, nada muda.
+        if (linhas.length !== ids.length) throw new ErroDeNegocio("Algum pedido não está pronto ou mudou. A tela vai atualizar.", 409);
+        return { ok: true, entregues: linhas.length };
+      });
     }
     case "atender_chamado": {
       const chamadoId = inteiroPositivo(a.chamadoId, "Chamado");

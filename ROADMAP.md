@@ -24,7 +24,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: tempo de preparo separado por fila (cozinha e bar) e por prato, para achar o gargalo.
 - [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
 - [ ] Coluna própria para ligar as partes do mesmo envio (hoje a ligação é pela mesma hora da transação, que funciona porque a mesa fica travada).
-- [ ] Na tela do garçom, juntar num card só o prato e a bebida prontos da mesma mesa.
+- [ ] Teste de concorrência de verdade (duas conexões ao mesmo tempo) para as trocas de estado, num Postgres real.
 - [ ] Faxina de arquivos órfãos no disco (fotos e 3D sem prato), rodando de vez em quando.
 - [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
@@ -63,6 +63,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 01/01/2027: o garçom vê prato e bebida prontos da mesma mesa num card só e entrega tudo com um toque. A troca de estado do pedido só vale se ele ainda estiver no estado que a tela viu.
 - 01/01/2027: a cozinha vê se a bebida da mesma mesa já está pronta no bar (e o bar vê a comida), para o garçom levar tudo junto. O dono copia os adicionais de um prato para outro.
 - 01/01/2027: adicionais editados na própria linha (nome e preço), sem janelas do navegador, e com subir e descer para mudar a ordem em que o cliente vê.
 - 01/01/2027: endereço do cliente confiável para o limite de login (na Vercel, o cabeçalho que ela mesma escreve; fora dela, o que o proxy acrescentou, não o que o cliente inventou). Editar nome e preço de um adicional.

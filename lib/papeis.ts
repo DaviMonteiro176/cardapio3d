@@ -24,7 +24,7 @@ const AREAS: Record<Papel, Area[]> = {
 
 /** Ações que cada papel faz, além do dono, que faz todas. */
 const ACOES: Record<Exclude<Papel, "dono">, string[]> = {
-  garcom: ["aprovar_mesa", "recusar_mesa", "avancar_pedido", "atender_chamado", "lancar_pedido"],
+  garcom: ["aprovar_mesa", "recusar_mesa", "avancar_pedido", "entregar_pedidos", "atender_chamado", "lancar_pedido"],
   // A cozinha marca o que acabou, sem precisar chamar o dono.
   cozinha: ["avancar_pedido", "alternar_prato", "alternar_adicional"],
   caixa: ["fechar_conta", "atender_chamado"],

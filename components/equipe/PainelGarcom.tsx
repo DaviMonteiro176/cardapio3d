@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import type { PedidoVisao } from "@/lib/pedidos";
 import { mesaParada } from "@/lib/tempo";
 import { bipe, tempoDesde, useConsultaPeriodica } from "../cliente-api";
+import { agruparPorMesa } from "./agrupar";
 import LigarSom from "./LigarSom";
 import { usarAcao } from "./usarAcao";
 
@@ -111,15 +112,24 @@ export default function PainelGarcom({ slug }: { slug: string }) {
             </div>
           ))}
 
-          {dados.prontos.map((p) => (
-            <div key={`p${p.id}`} className="cartao">
+          {agruparPorMesa(dados.prontos).map((g) => (
+            <div key={`p${g.pedidos.map((p) => p.id).join("-")}`} className="cartao">
               <div className="linha">
-                <strong>Mesa {p.mesa}: {p.destino === "bar" ? "bebida pronta no bar" : "prato pronto na cozinha"}</strong>
+                <strong>Mesa {g.mesa}: pronto para levar</strong>
                 <span className="selo ok">Pronto</span>
               </div>
-              <p className="pequeno">{p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(", ")}</p>
-              <button className="primario" style={{ width: "100%" }} disabled={ocupado} onClick={() => agir({ acao: "avancar_pedido", pedidoId: p.id, status: "entregue" })}>
-                Entreguei na mesa
+              {g.pedidos.map((p) => (
+                <p key={p.id} className="pequeno" style={{ margin: "4px 0" }}>
+                  <strong>{p.destino === "bar" ? "Bar" : "Cozinha"}:</strong> {p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(", ")}
+                </p>
+              ))}
+              <button
+                className="primario"
+                style={{ width: "100%" }}
+                disabled={ocupado}
+                onClick={() => agir({ acao: "entregar_pedidos", pedidoIds: g.pedidos.map((p) => p.id) })}
+              >
+                {g.pedidos.length > 1 ? "Entreguei tudo na mesa" : "Entreguei na mesa"}
               </button>
             </div>
           ))}

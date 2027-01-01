@@ -18,6 +18,7 @@ import {
 import { ErroDeNegocio } from "@/lib/erros";
 import { deveSemearDemo } from "@/lib/db";
 import { mesaParada } from "@/lib/tempo";
+import { agruparPorMesa } from "@/components/equipe/agrupar";
 
 let db: Db;
 let restauranteId: number;
@@ -126,6 +127,35 @@ describe("fila do bar", () => {
     cozinha = await painelCozinha(db, restauranteId);
     bar = await painelCozinha(db, restauranteId, "bar");
     expect(cozinha.pedidos.find((p) => p.nome_cliente === "Bia")!.outra_fila).toBeNull();
+  });
+
+  it("garçom entrega prato e bebida da mesma mesa de uma vez, tudo ou nada", async () => {
+    const r = await pedir("demo-mesa-2", [["Tropeiro", 1], ["Cerveja 600 ml", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    for (const id of r.pedidoIds) await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: id, status: "pronto" });
+    const prontos = (await painelGarcom(db, restauranteId)).prontos;
+    expect(agruparPorMesa(prontos)).toHaveLength(1);
+    expect(agruparPorMesa(prontos)[0].pedidos).toHaveLength(2);
+    // Um pedido de outro restaurante ou ainda não pronto na lista: nada muda.
+    const outro = await pedir("demo-mesa-3", [["Tropeiro", 1]]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "entregar_pedidos", pedidoIds: [...r.pedidoIds, outro.pedidoId] }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect((await painelGarcom(db, restauranteId)).prontos).toHaveLength(2);
+    const ok = (await executarAcao(db, restauranteId, { acao: "entregar_pedidos", pedidoIds: r.pedidoIds })) as { entregues: number };
+    expect(ok.entregues).toBe(2);
+    expect((await painelGarcom(db, restauranteId)).prontos).toHaveLength(0);
+    await expect(executarAcao(db, restauranteId, { acao: "entregar_pedidos", pedidoIds: [] })).rejects.toThrow(/inválidos/);
+  });
+
+  it("pedido que já mudou de estado não volta atrás (409)", async () => {
+    const r = await pedir("demo-mesa-4", [["Tropeiro", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    // A cozinha começou a preparar enquanto outra tela ainda via "recebido".
+    await db.query("UPDATE pedidos SET status = 'preparando' WHERE id = $1", [r.pedidoId]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "recusado" }),
+    ).rejects.toMatchObject({ status: 409 });
   });
 
   it("só bebida não aparece na cozinha", async () => {
