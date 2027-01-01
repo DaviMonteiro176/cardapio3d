@@ -128,7 +128,7 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       // Pedido do garçom numa mesa que esperava aprovação vale como aprovação.
       await tx.query("UPDATE sessoes_mesa SET status = 'aberta' WHERE id = $1", [sessao.id]);
       await tx.query(
-        "UPDATE pedidos SET status = 'recebido', atualizado_em = now() WHERE sessao_id = $1 AND status = 'aguardando_aprovacao'",
+        "UPDATE pedidos SET status = 'recebido', recebido_em = now(), atualizado_em = now() WHERE sessao_id = $1 AND status = 'aguardando_aprovacao'",
         [sessao.id],
       );
       sessao = { ...sessao, status: "aberta" };
@@ -143,7 +143,8 @@ export async function criarPedido(db: Db, token: string, entradaBruta: unknown, 
       const daFila = linhas.filter((l) => l.destino === destino);
       if (daFila.length === 0) continue;
       const [pedido] = await tx.query<{ id: number }>(
-        "INSERT INTO pedidos (sessao_id, nome_cliente, observacao, status, destino) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        `INSERT INTO pedidos (sessao_id, nome_cliente, observacao, status, destino, recebido_em)
+         VALUES ($1, $2, $3, $4, $5, CASE WHEN $4 = 'recebido' THEN now() END) RETURNING id`,
         [sessao.id, entrada.nomeCliente ?? "", entrada.observacao ?? "", status, destino],
       );
       pedidoIds.push(pedido.id);

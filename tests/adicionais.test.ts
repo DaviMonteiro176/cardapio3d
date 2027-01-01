@@ -132,7 +132,8 @@ describe("carrinho guardado na aba", async () => {
       { pratoId: pratos["Tropeiro"].id, quantidade: 0 },
       { pratoId: pratos["Suco de laranja"].id, quantidade: 50 },
     ];
-    const carrinho = restaurarCarrinho(salvo, cardapio);
+    const { carrinho, removidos } = restaurarCarrinho(salvo, cardapio);
+    expect(removidos).toEqual(["um adicional de Batata frita"]);
     expect([...carrinho.keys()]).toEqual([pratos["Batata frita"].id, pratos["Suco de laranja"].id]);
     const batata = carrinho.get(pratos["Batata frita"].id)!;
     expect(batata).toMatchObject({ quantidade: 2, observacao: "bem passada", adicionais: [bacon] });
@@ -143,9 +144,12 @@ describe("carrinho guardado na aba", async () => {
   it("prato que acabou sai do carrinho guardado, e lixo não quebra", async () => {
     await executarAcao(db, restauranteId, { acao: "alternar_prato", pratoId: pratos["Tropeiro"].id });
     const cardapio = await buscarCardapio(db, restauranteId);
-    expect(restaurarCarrinho([{ pratoId: pratos["Tropeiro"].id, quantidade: 1 }], cardapio).size).toBe(0);
-    expect(restaurarCarrinho("lixo", cardapio).size).toBe(0);
-    expect(restaurarCarrinho([null, 3, { pratoId: "x" }], cardapio).size).toBe(0);
+    const r = restaurarCarrinho([{ pratoId: pratos["Tropeiro"].id, nome: "Tropeiro", quantidade: 1 }], cardapio);
+    expect(r.carrinho.size).toBe(0);
+    // O cliente fica sabendo o que saiu.
+    expect(r.removidos).toEqual(["Tropeiro"]);
+    expect(restaurarCarrinho("lixo", cardapio).carrinho.size).toBe(0);
+    expect(restaurarCarrinho([null, 3, { pratoId: "x" }], cardapio)).toEqual({ carrinho: new Map(), removidos: [] });
   });
 });
 

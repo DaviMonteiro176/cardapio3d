@@ -18,12 +18,12 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Teste que roda o esquema e as consultas num Postgres de verdade (o mesmo do Supabase), além do PGlite.
 - [ ] Cadastro de restaurante novo (hoje só existe a demonstração) com slug, nome e PIN.
 - [ ] Recortar a foto em círculo no painel do dono, para a foto plana não mostrar o fundo da mesa nas bordas.
-- [ ] Tempo de preparo contando a partir da aprovação da mesa, não do pedido, para não somar a espera do garçom.
 - [ ] Vendas: fuso por restaurante (hoje é fixo em São Paulo) e comparar com o mesmo dia da semana anterior.
 - [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
-- [ ] Avisar o cliente quando um prato do carrinho guardado acabou, em vez de só tirar em silêncio.
 - [ ] Modo "tela cheia" da cozinha, com letras maiores e sem o menu, para tablet na parede.
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
+- [ ] Vendas: tempo de preparo separado por fila (cozinha e bar) e por prato, para achar o gargalo.
+- [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
 - [ ] Gerar uma miniatura menor (400 px) da foto para a lista do cardápio, e a grande só no detalhe do prato.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
 - [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
@@ -63,6 +63,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 01/01/2027: tempo de preparo conta a partir da aprovação da mesa (coluna nova com a hora em que o pedido entrou na fila), sem somar a espera do garçom. O cliente é avisado quando um prato ou adicional do carrinho guardado saiu porque acabou.
 - 31/12/2026: busca no cardápio do cliente (sem acento, por nome, descrição ou categoria, aparece com mais de 8 pratos). Tela da cozinha e do bar fica acesa enquanto aberta e mostra uma faixa piscando com as mesas de pedido novo. Aviso de que o USDZ do iPhone não muda ao ajustar a escala do GLB.
 - 31/12/2026: foto reduzida no navegador antes do envio (lado maior até 1600 px, em JPG), o que aceita foto de celular de mais de 3 MB e converte WebP e HEIC para JPG, que a foto plana em escala aceita. Número de conexões do banco configurável para a Vercel.
 - 31/12/2026: botão "Ajustar para X cm" que corrige o modelo 3D fora de escala (põe uma escala por cima da cena, sem mexer na geometria). Limite de tentativas de login guardado no banco, valendo para todos os servidores.

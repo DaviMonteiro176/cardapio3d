@@ -16,29 +16,42 @@ export function nomesAdicionais(i: ItemCarrinho): string {
     .join(", ");
 }
 
-export type ItemSalvo = { pratoId: number; quantidade: number; observacao: string; adicionais: number[] };
+export type ItemSalvo = { pratoId: number; nome?: string; quantidade: number; observacao: string; adicionais: number[] };
 
 /**
  * Remonta o carrinho guardado com o cardápio de agora: some o prato que saiu
  * ou acabou e o adicional que não existe mais, e a quantidade fica no limite.
  */
-export function restaurarCarrinho(salvo: unknown, categorias: Categoria[]): Map<number, ItemCarrinho> {
+export function restaurarCarrinho(
+  salvo: unknown,
+  categorias: Categoria[],
+): { carrinho: Map<number, ItemCarrinho>; removidos: string[] } {
   const pratos = new Map(categorias.flatMap((c) => c.pratos).map((p) => [p.id, p]));
   const carrinho = new Map<number, ItemCarrinho>();
-  if (!Array.isArray(salvo)) return carrinho;
+  // O que saiu do carrinho porque acabou ou mudou, para avisar o cliente.
+  const removidos: string[] = [];
+  if (!Array.isArray(salvo)) return { carrinho, removidos };
   for (const bruto of salvo as Partial<ItemSalvo>[]) {
-    const prato = pratos.get(Number(bruto?.pratoId));
     const quantidade = Math.min(20, Math.floor(Number(bruto?.quantidade)));
-    if (!prato || !(quantidade >= 1)) continue;
+    if (!(quantidade >= 1)) continue;
+    const nome = typeof bruto?.nome === "string" ? bruto.nome.slice(0, 80) : "";
+    const prato = pratos.get(Number(bruto?.pratoId));
+    if (!prato) {
+      if (nome) removidos.push(nome);
+      continue;
+    }
     const ids = new Set(prato.adicionais.map((a) => a.id));
+    const pedidos = Array.isArray(bruto.adicionais) ? bruto.adicionais.map(Number) : [];
+    const adicionais = pedidos.filter((id) => ids.has(id));
+    if (adicionais.length < pedidos.length) removidos.push(`um adicional de ${prato.nome}`);
     carrinho.set(prato.id, {
       prato,
       quantidade,
       observacao: typeof bruto.observacao === "string" ? bruto.observacao.slice(0, 200) : "",
-      adicionais: Array.isArray(bruto.adicionais) ? bruto.adicionais.map(Number).filter((id) => ids.has(id)) : [],
+      adicionais,
     });
   }
-  return carrinho;
+  return { carrinho, removidos };
 }
 
 

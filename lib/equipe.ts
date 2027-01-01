@@ -304,7 +304,7 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       await db.transaction(async (tx) => {
         await tx.query("UPDATE sessoes_mesa SET status = 'aberta' WHERE id = $1", [s.id]);
         await tx.query(
-          "UPDATE pedidos SET status = 'recebido', atualizado_em = now() WHERE sessao_id = $1 AND status = 'aguardando_aprovacao'",
+          "UPDATE pedidos SET status = 'recebido', recebido_em = now(), atualizado_em = now() WHERE sessao_id = $1 AND status = 'aguardando_aprovacao'",
           [s.id],
         );
       });
@@ -744,7 +744,7 @@ export async function vendasDoDia(db: Db, restauranteId: number, dataBruta: unkn
     [restauranteId, data, virada],
   );
   const [preparo] = await db.query<{ minutos: number | null; pedidos: number }>(
-    `SELECT AVG(EXTRACT(EPOCH FROM (p.pronto_em - p.criado_em)) / 60)::float8 AS minutos, COUNT(*)::int AS pedidos
+    `SELECT AVG(EXTRACT(EPOCH FROM (p.pronto_em - COALESCE(p.recebido_em, p.criado_em))) / 60)::float8 AS minutos, COUNT(*)::int AS pedidos
        FROM pedidos p JOIN sessoes_mesa s ON s.id = p.sessao_id JOIN mesas m ON m.id = s.mesa_id
       WHERE m.restaurante_id = $1 AND p.pronto_em IS NOT NULL
         AND ${noDia("p.criado_em")}`,

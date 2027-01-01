@@ -58,6 +58,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [busca, setBusca] = useState("");
+  const [avisoCarrinho, setAvisoCarrinho] = useState<string | null>(null);
   const visiveis = useMemo(() => filtrarCardapio(categorias, busca), [categorias, busca]);
   const totalPratos = categorias.reduce((t, c) => t + c.pratos.length, 0);
   const [erro, setErro] = useState<string | null>(null);
@@ -73,7 +74,9 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     if (!chaveCarrinho) return setCarregado(true);
     try {
       const salvo = JSON.parse(sessionStorage.getItem(chaveCarrinho) ?? "[]");
-      setCarrinho(restaurarCarrinho(salvo, categorias));
+      const { carrinho: restaurado, removidos } = restaurarCarrinho(salvo, categorias);
+      setCarrinho(restaurado);
+      if (removidos.length > 0) setAvisoCarrinho(`Saiu do seu pedido porque acabou: ${removidos.join(", ")}.`);
     } catch {
       // Carrinho guardado ilegível: começa vazio.
     }
@@ -83,6 +86,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     if (!chaveCarrinho || !carregado) return;
     const itens: ItemSalvo[] = [...carrinho.values()].map((i) => ({
       pratoId: i.prato.id,
+      nome: i.prato.nome,
       quantidade: i.quantidade,
       observacao: i.observacao,
       adicionais: i.adicionais,
@@ -176,6 +180,15 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       ) : (
         <p className="pequeno">
           <Link href={`/m/${token}/pedido`}>Acompanhar pedidos e conta da mesa</Link>
+        </p>
+      )}
+
+      {avisoCarrinho && (
+        <p className="aviso" role="status">
+          {avisoCarrinho}{" "}
+          <button type="button" onClick={() => setAvisoCarrinho(null)}>
+            Entendi
+          </button>
         </p>
       )}
 

@@ -599,6 +599,24 @@ describe("vendas do dia", () => {
     expect(hojeNoFuso(new Date("2026-12-31T02:00:00Z"))).toBe("2026-12-30"); // 23h em São Paulo
   });
 
+  it("tempo de preparo conta da aprovação da mesa, não da hora do pedido", async () => {
+    const r = await pedir("demo-mesa-5", [["Tropeiro", 1]]);
+    // O cliente pediu há 30 minutos, mas o garçom só aprovou agora.
+    await db.query("UPDATE pedidos SET criado_em = now() - interval '30 minutes' WHERE sessao_id = $1", [r.sessaoId]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    const [p] = await db.query<{ recebido_em: string | null }>("SELECT recebido_em FROM pedidos WHERE id = $1", [r.pedidoId]);
+    expect(p.recebido_em).not.toBeNull();
+    await db.query("UPDATE pedidos SET recebido_em = now() - interval '12 minutes' WHERE id = $1", [r.pedidoId]);
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: r.pedidoId, status: "pronto" });
+    await db.query("UPDATE pedidos SET criado_em = now() WHERE id = $1", [r.pedidoId]); // mantém no dia de hoje
+    const v = await vendasDoDia(db, restauranteId, hoje());
+    expect(v.preparo_medio_minutos).toBe(12);
+    // Pedido de mesa já aprovada entra na fila na hora.
+    const depois = await pedir("demo-mesa-5", [["Suco de laranja", 1]]);
+    const [q] = await db.query<{ ok: boolean }>("SELECT recebido_em IS NOT NULL AS ok FROM pedidos WHERE id = $1", [depois.pedidoId]);
+    expect(q.ok).toBe(true);
+  });
+
   it("o dia de trabalho vira às 5h: a madrugada conta no dia anterior", async () => {
     // 1h de sábado em São Paulo (4h UTC) ainda é sexta; 6h de sábado já é sábado.
     expect(diaOperacional(new Date("2027-01-02T04:00:00Z"), 5)).toBe("2027-01-01");

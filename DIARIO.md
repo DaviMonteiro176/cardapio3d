@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 00h40 (rodada 20): preparo desde a aprovação e aviso no carrinho
+
+- Feito: `pedidos.recebido_em`, gravado quando o pedido entra na fila (na criação, se a mesa já está aprovada; na aprovação do garçom, se não). As vendas medem o preparo de `recebido_em` até `pronto_em` (pedidos antigos, sem a coluna, usam a hora do pedido). Antes, uma mesa que esperou 30 minutos pela aprovação parecia ter levado 30 minutos a mais na cozinha.
+- Feito: o carrinho guardado também guarda o nome do prato; `restaurarCarrinho` devolve o que saiu, e o cardápio mostra "Saiu do seu pedido porque acabou: ..." com um botão "Entendi".
+- Revisão (equipe): sem erro novo nas ações da equipe; todas conferem o restaurante e, pela rota, o papel.
+- Testes: 115 passando (1 novo, 2 ampliados), build e teste de fumaça ok.
+- Próximo: miniatura menor da foto para a lista; endereço do cliente confiável atrás da Vercel.
+
 ## 31/12/2026, 21h40 (rodada 19): busca no cardápio e tela da cozinha
 
 - Feito: `filtrarCardapio` em `components/carrinho.ts` (testado): todas as palavras precisam aparecer no nome, na descrição ou na categoria, sem diferença de acento e maiúscula. O campo de busca aparece no cardápio do cliente quando há mais de 8 pratos.
