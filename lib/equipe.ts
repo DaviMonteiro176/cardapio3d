@@ -253,26 +253,31 @@ function lerDirecao(v: unknown): -1 | 1 {
  */
 async function reordenar(
   db: Db,
-  tabela: "categorias" | "pratos",
+  tabela: "categorias" | "pratos" | "adicionais",
   lista: { id: number }[],
   id: number,
   direcao: -1 | 1,
   restauranteId: number,
 ) {
   const i = lista.findIndex((x) => x.id === id);
-  if (i < 0) throw naoEncontrado(tabela === "pratos" ? "Prato" : "Categoria");
+  if (i < 0) throw naoEncontrado({ pratos: "Prato", categorias: "Categoria", adicionais: "Adicional" }[tabela]);
   const j = i + direcao;
   if (j < 0 || j >= lista.length) return;
   const ids = lista.map((x) => x.id);
   [ids[i], ids[j]] = [ids[j], ids[i]];
   await db.transaction(async (tx) => {
     for (let ordem = 0; ordem < ids.length; ordem++) {
-      await tx.query(`UPDATE ${tabela} SET ordem = $1 WHERE id = $2 AND restaurante_id = $3`, [ordem, ids[ordem], restauranteId]);
+      // Adicional não tem restaurante_id: a conferência é pelo prato dele.
+      const onde =
+        tabela === "adicionais"
+          ? "id = $2 AND prato_id IN (SELECT id FROM pratos WHERE restaurante_id = $3)"
+          : "id = $2 AND restaurante_id = $3";
+      await tx.query(`UPDATE ${tabela} SET ordem = $1 WHERE ${onde}`, [ordem, ids[ordem], restauranteId]);
     }
   });
 }
 
-/** Lê e valida os campos de um prato vindos do painel do dono. */
+/** Lê e valida nome e preço de um adicional vindos do painel do dono. */
 function lerCamposAdicional(a: Record<string, unknown>) {
   const nome = String(a.nome ?? "").trim().slice(0, 60);
   if (!nome) throw new ErroDeNegocio("Dê um nome ao adicional.");
@@ -282,6 +287,7 @@ function lerCamposAdicional(a: Record<string, unknown>) {
   return { nome, preco };
 }
 
+/** Lê e valida os campos de um prato vindos do painel do dono. */
 export function lerCamposPrato(a: Record<string, unknown>) {
   const nome = String(a.nome ?? "").trim().slice(0, 80);
   if (!nome) throw new ErroDeNegocio("Dê um nome ao prato.");
@@ -435,6 +441,20 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       );
       if (linhas.length === 0) throw naoEncontrado("Categoria");
       // Vale para os próximos pedidos. Os que já estão numa fila ficam nela.
+      return { ok: true };
+    }
+    case "mover_adicional": {
+      const adicionalId = inteiroPositivo(a.adicionalId, "Adicional");
+      const [ad] = await db.query<{ prato_id: number }>(
+        `SELECT ad.prato_id FROM adicionais ad JOIN pratos p ON p.id = ad.prato_id
+          WHERE ad.id = $1 AND p.restaurante_id = $2`,
+        [adicionalId, restauranteId],
+      );
+      if (!ad) throw naoEncontrado("Adicional");
+      const irmaos = await db.query<{ id: number }>("SELECT id FROM adicionais WHERE prato_id = $1 ORDER BY ordem, id", [
+        ad.prato_id,
+      ]);
+      await reordenar(db, "adicionais", irmaos, adicionalId, lerDirecao(a.direcao), restauranteId);
       return { ok: true };
     }
     case "editar_adicional": {

@@ -191,3 +191,28 @@ describe("editar adicional", () => {
     ).rejects.toThrow(/nome/);
   });
 });
+
+describe("ordem dos adicionais", () => {
+  it("o dono sobe e desce um adicional, só no próprio restaurante", async () => {
+    const batata = pratos["Batata frita"].id;
+    const maionese = adicional("Batata frita", "Maionese da casa");
+    await executarAcao(db, restauranteId, { acao: "mover_adicional", adicionalId: maionese, direcao: "subir" });
+    const nomes = async () =>
+      (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).find((p) => p.id === batata)!.adicionais.map((a) => a.nome);
+    expect(await nomes()).toEqual(["Maionese da casa", "Cheddar e bacon"]);
+    // Já é o primeiro: subir de novo não muda nada.
+    await executarAcao(db, restauranteId, { acao: "mover_adicional", adicionalId: maionese, direcao: "subir" });
+    expect(await nomes()).toEqual(["Maionese da casa", "Cheddar e bacon"]);
+    await executarAcao(db, restauranteId, { acao: "mover_adicional", adicionalId: maionese, direcao: "descer" });
+    expect(await nomes()).toEqual(["Cheddar e bacon", "Maionese da casa"]);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro4', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(
+      executarAcao(db, outro.id, { acao: "mover_adicional", adicionalId: maionese, direcao: "subir" }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "mover_adicional", adicionalId: maionese, direcao: "lado" }),
+    ).rejects.toThrow(/Direção/);
+  });
+});

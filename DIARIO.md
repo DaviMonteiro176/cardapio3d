@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 09h40 (rodada 23): editar e ordenar adicionais
+
+- Feito: a edição de adicional usava duas janelas `prompt()` do navegador, ruins no celular. Virou um formulário na própria linha, com Salvar e Cancelar.
+- Feito: ação `mover_adicional` e setas ↑↓ em cada adicional. A função `reordenar` passou a aceitar adicionais, conferindo o restaurante pelo prato (adicional não tem coluna de restaurante).
+- Revisão (banco e código): o comentário "Lê e valida os campos de um prato" tinha ficado em cima da função dos adicionais na rodada 22; cada função voltou a ter o seu. Nada mais achado.
+- Testes: 121 passando (1 novo), build e teste de fumaça ok.
+- Próximo: copiar adicionais entre pratos; faxina de arquivos órfãos.
+
 ## 01/01/2027, 06h40 (rodada 22): endereço do cliente e editar adicional
 
 - Feito: `lib/endereco.ts`. Li a documentação da Vercel sobre os cabeçalhos da requisição: ela sobrescreve x-forwarded-for e não repassa o que o cliente mandou, para evitar falsificação, e x-vercel-forwarded-for é igual mas não muda com outro proxy na frente. Com `VERCEL=1` (variável que a própria Vercel define), usamos esse. Fora da Vercel, usamos o último item de x-forwarded-for (o que o nosso proxy acrescentou), não o primeiro (que o cliente pode inventar a cada tentativa). O endereço é cortado em 64 caracteres antes de virar chave no banco.

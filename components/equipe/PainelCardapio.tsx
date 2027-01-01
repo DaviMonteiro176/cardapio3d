@@ -220,6 +220,9 @@ function Adicionais({
   const [nome, setNome] = useState("");
   const [preco, setPreco] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
+  const [editando, setEditando] = useState<number | null>(null);
+  const [nomeEdicao, setNomeEdicao] = useState("");
+  const [precoEdicao, setPrecoEdicao] = useState("");
 
   async function criar(e: React.FormEvent) {
     e.preventDefault();
@@ -239,43 +242,78 @@ function Adicionais({
     <details className="pequeno" style={{ marginTop: 8 }}>
       <summary>Adicionais ({prato.adicionais.length})</summary>
       <ul style={{ paddingLeft: 18 }}>
-        {prato.adicionais.map((a) => (
-          <li key={a.id} style={{ opacity: a.disponivel ? 1 : 0.6 }}>
-            {a.nome} · + {formatarReais(a.preco_centavos)}
-            {!a.disponivel && " · pausado"}{" "}
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={() => {
-                const novoNome = prompt("Nome do adicional", a.nome);
-                if (novoNome === null) return;
-                const novoPreco = prompt("Preço (ex.: 4,50)", (a.preco_centavos / 100).toFixed(2).replace(".", ","));
-                if (novoPreco === null) return;
-                const centavos = lerPreco(novoPreco);
-                if (centavos === null) return setAviso("Preço inválido. Use, por exemplo, 4,50.");
-                setAviso(null);
-                agir({ acao: "editar_adicional", adicionalId: a.id, nome: novoNome, precoCentavos: centavos });
-              }}
-            >
-              Editar
-            </button>{" "}
-            <button type="button" disabled={ocupado} onClick={() => agir({ acao: "alternar_adicional", adicionalId: a.id })}>
-              {a.disponivel ? "Acabou" : "Voltou"}
-            </button>{" "}
-            <button
-              type="button"
-              className="perigo"
-              disabled={ocupado}
-              onClick={() => {
-                if (confirm(`Apagar o adicional ${a.nome}? Os pedidos já feitos não mudam.`)) {
-                  agir({ acao: "apagar_adicional", adicionalId: a.id });
-                }
-              }}
-            >
-              Apagar
-            </button>
-          </li>
-        ))}
+        {prato.adicionais.map((a, i) =>
+          editando === a.id ? (
+            <li key={a.id}>
+              <form
+                className="linha"
+                style={{ gap: 6, flexWrap: "wrap" }}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const centavos = lerPreco(precoEdicao);
+                  if (centavos === null) return setAviso("Preço inválido. Use, por exemplo, 4,50.");
+                  setAviso(null);
+                  const ok = await agir({ acao: "editar_adicional", adicionalId: a.id, nome: nomeEdicao, precoCentavos: centavos });
+                  if (ok !== null) setEditando(null);
+                }}
+              >
+                <input aria-label="Nome do adicional" maxLength={60} required value={nomeEdicao} onChange={(e) => setNomeEdicao(e.target.value)} />
+                <input
+                  aria-label="Preço do adicional"
+                  inputMode="decimal"
+                  required
+                  style={{ maxWidth: 90 }}
+                  value={precoEdicao}
+                  onChange={(e) => setPrecoEdicao(e.target.value)}
+                />
+                <button type="submit" className="primario" disabled={ocupado}>
+                  Salvar
+                </button>
+                <button type="button" onClick={() => setEditando(null)}>
+                  Cancelar
+                </button>
+              </form>
+            </li>
+          ) : (
+            <li key={a.id} style={{ opacity: a.disponivel ? 1 : 0.6 }}>
+              {a.nome} · + {formatarReais(a.preco_centavos)}
+              {!a.disponivel && " · pausado"}{" "}
+              <Setas
+                rotulo={`o adicional ${a.nome}`}
+                primeiro={i === 0}
+                ultimo={i === prato.adicionais.length - 1}
+                ocupado={ocupado}
+                mover={(direcao) => agir({ acao: "mover_adicional", adicionalId: a.id, direcao })}
+              />{" "}
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => {
+                  setNomeEdicao(a.nome);
+                  setPrecoEdicao((a.preco_centavos / 100).toFixed(2).replace(".", ","));
+                  setEditando(a.id);
+                }}
+              >
+                Editar
+              </button>{" "}
+              <button type="button" disabled={ocupado} onClick={() => agir({ acao: "alternar_adicional", adicionalId: a.id })}>
+                {a.disponivel ? "Acabou" : "Voltou"}
+              </button>{" "}
+              <button
+                type="button"
+                className="perigo"
+                disabled={ocupado}
+                onClick={() => {
+                  if (confirm(`Apagar o adicional ${a.nome}? Os pedidos já feitos não mudam.`)) {
+                    agir({ acao: "apagar_adicional", adicionalId: a.id });
+                  }
+                }}
+              >
+                Apagar
+              </button>
+            </li>
+          ),
+        )}
       </ul>
       <form onSubmit={criar} className="linha" style={{ gap: 6, flexWrap: "wrap" }}>
         <input
