@@ -2,6 +2,13 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 18h40 (rodada 26): faxina de arquivos sem uso
+
+- Feito: `lib/faxina.ts` lista a pasta de arquivos, junta todos os endereços que os pratos usam (foto, miniatura, GLB e USDZ, de todos os restaurantes) e apaga só os arquivos com o nome que o sistema gera, sem uso e com mais de uma hora (para não pegar um envio que está acontecendo). Ação `faxina_arquivos`, só do dono, e botão "Limpar fotos e 3D sem uso" no cardápio.
+- Revisão (segurança e telas da equipe): a faxina nunca toca em arquivo com nome fora do padrão nem em arquivo em uso; o teste confere os dois casos. O texto de ajuda do cardápio ainda falava em "até 3 MB" e formatos fixos, desde a rodada 18 desatualizado; agora explica que a foto do celular é reduzida antes de enviar.
+- Testes: 126 passando (1 novo), build e teste de fumaça ok.
+- Próximo: rodar a faxina sozinha de vez em quando; medir o USDZ.
+
 ## 01/01/2027, 15h40 (rodada 25): entregar tudo de uma vez
 
 - Feito: `agruparPorMesa` junta os prontos por mesa na tela do garçom: um card com "Cozinha: ..." e "Bar: ...", e o botão "Entreguei tudo na mesa". Ação nova `entregar_pedidos` (tudo ou nada, numa transação, só pedidos prontos do restaurante). O garçom pode usá-la; a regra foi acrescentada em `lib/papeis.ts`.

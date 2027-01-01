@@ -371,6 +371,7 @@ export default function PainelCardapio({ slug }: { slug: string }) {
   const { agir, ocupado, erro: erroAcao } = usarAcao(slug, atualizar);
   const [editando, setEditando] = useState<number | null>(null);
   const [novaCategoria, setNovaCategoria] = useState("");
+  const [faxina, setFaxina] = useState<string | null>(null);
 
   if (!dados) return <p className="suave">{erro ?? "Carregando…"}</p>;
   const categorias = dados.categorias;
@@ -556,7 +557,24 @@ export default function PainelCardapio({ slug }: { slug: string }) {
           <input aria-label="Nome da categoria nova" required maxLength={40} placeholder="Ex.: Sobremesas" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
           <button className="primario" disabled={ocupado}>Criar</button>
         </form>
-        <p className="suave pequeno">Fotos em JPG, PNG ou WebP, até 3 MB. Uma foto de cima, com boa luz, mostra melhor o tamanho do prato. O modelo 3D vai em GLB, em metros e no tamanho real do prato, até 15 MB; o USDZ é opcional e deixa o iPhone mais fiel.</p>
+        <p className="suave pequeno">
+          Pode mandar a foto direto do celular: o sistema reduz antes de enviar. Uma foto de cima, com boa luz, mostra melhor o
+          tamanho do prato. O modelo 3D vai em GLB, em metros e no tamanho real do prato, até 15 MB; o USDZ é opcional e deixa o
+          iPhone mais fiel.
+        </p>
+        <p className="pequeno">
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={async () => {
+              const r = (await agir({ acao: "faxina_arquivos" })) as { apagados: number } | null;
+              if (r) setFaxina(r.apagados === 0 ? "Nenhum arquivo sem uso." : `${r.apagados} arquivo(s) sem uso apagado(s).`);
+            }}
+          >
+            Limpar fotos e 3D sem uso
+          </button>{" "}
+          {faxina && <span className="suave">{faxina}</span>}
+        </p>
       </section>
     </div>
   );

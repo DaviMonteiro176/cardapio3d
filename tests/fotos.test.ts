@@ -149,3 +149,31 @@ describe("redução da foto no navegador", async () => {
     expect(precisaReduzir("image/heic", 100_000, 800, 600)).toBe(true);
   });
 });
+
+describe("faxina de arquivos sem uso", async () => {
+  const { faxinaArquivos } = await import("@/lib/faxina");
+  const { writeFileSync, existsSync, utimesSync } = await import("node:fs");
+
+  it("apaga só o que nenhum prato usa e tem mais de uma hora", async () => {
+    const usada = await trocarFotoPrato(db, restauranteId, pratoId, PNG, JPG);
+    const velho = join(pasta, "aaaaaaaaaaaaaaaaaaaaaaaa.jpg");
+    const novo = join(pasta, "bbbbbbbbbbbbbbbbbbbbbbbb.png");
+    const estranho = join(pasta, "nao-mexer.txt");
+    writeFileSync(velho, JPG);
+    writeFileSync(novo, PNG);
+    writeFileSync(estranho, "x");
+    const duasHoras = (Date.now() - 2 * 60 * 60 * 1000) / 1000;
+    utimesSync(velho, duasHoras, duasHoras);
+    // As fotos em uso também ficam "velhas": mesmo assim não podem sair.
+    for (const url of [usada.foto_url, usada.miniatura_url]) utimesSync(join(pasta, nomeLocal(url)!), duasHoras, duasHoras);
+
+    const r = (await executarAcao(db, restauranteId, { acao: "faxina_arquivos" })) as Awaited<ReturnType<typeof faxinaArquivos>>;
+    expect(r.apagados).toBe(1);
+    expect(r.recentes).toBeGreaterThanOrEqual(1);
+    expect(existsSync(velho)).toBe(false);
+    expect(existsSync(novo)).toBe(true);
+    expect(existsSync(estranho)).toBe(true);
+    expect(await lerArquivo(nomeLocal(usada.foto_url)!)).not.toBeNull();
+    expect(await lerArquivo(nomeLocal(usada.miniatura_url)!)).not.toBeNull();
+  });
+});

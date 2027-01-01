@@ -17,6 +17,11 @@ export const TAMANHO_MAXIMO_MODELO = 15 * 1024 * 1024; // 15 MB
 const PREFIXO_URL = "/api/arquivos/";
 const NOME_VALIDO = /^[a-f0-9]{24}\.(jpg|png|webp|glb|usdz)$/;
 
+/** O nome tem o formato que o próprio sistema gera (24 letras hexadecimais e a extensão)? */
+export function nomeValido(nome: string): boolean {
+  return NOME_VALIDO.test(nome);
+}
+
 export type TipoImagem = { ext: "jpg" | "png" | "webp"; mime: string };
 export type TipoModelo = "glb" | "usdz";
 type Extensao = TipoImagem["ext"] | TipoModelo;

@@ -19,6 +19,7 @@ import {
 } from "./arquivos";
 import { conferirPin, hashPin } from "./auth";
 import { diametroDoModelo, foraDeEscala, medirGlb, reescalarGlb } from "./medida";
+import { faxinaArquivos } from "./faxina";
 import { ehPapel, pinValido, type Papel } from "./papeis";
 
 /** Descobre o papel pelo PIN: primeiro o do dono, depois os da equipe. Nulo se nenhum confere. */
@@ -438,6 +439,8 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       if (linhas.length === 0) throw naoEncontrado("Prato");
       return { ok: true, disponivel: linhas[0].disponivel };
     }
+    case "faxina_arquivos":
+      return faxinaArquivos(db);
     case "definir_pin":
       return definirPin(db, restauranteId, a.papel, a.pin);
     case "remover_pin": {
