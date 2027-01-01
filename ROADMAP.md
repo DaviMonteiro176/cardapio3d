@@ -23,7 +23,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
 - [ ] Vendas: tempo de preparo separado por fila (cozinha e bar) e por prato, para achar o gargalo.
 - [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
-- [ ] Copiar os adicionais de um prato para outro (ex.: os mesmos molhos em todos os lanches).
+- [ ] Coluna própria para ligar as partes do mesmo envio (hoje a ligação é pela mesma hora da transação, que funciona porque a mesa fica travada).
+- [ ] Na tela do garçom, juntar num card só o prato e a bebida prontos da mesma mesa.
 - [ ] Faxina de arquivos órfãos no disco (fotos e 3D sem prato), rodando de vez em quando.
 - [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
@@ -31,7 +32,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Mostrar ao cliente, no erro de pedido repetido, um atalho direto para "Acompanhar pedidos".
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
 - [ ] Destino por prato, além do da categoria (ex.: caipirinha na categoria Petiscos indo para o bar).
-- [ ] Garçom levar comida e bebida juntas: aviso "a bebida da mesa 3 já está pronta" na tela da cozinha.
 - [ ] Mais filas configuráveis (ex.: sobremesas, churrasqueira), não só cozinha e bar.
 - [ ] Adicionais diferentes por unidade no carrinho (hoje os adicionais marcados valem para todas as unidades do mesmo prato).
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
@@ -63,6 +63,7 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Feito
 
+- 01/01/2027: a cozinha vê se a bebida da mesma mesa já está pronta no bar (e o bar vê a comida), para o garçom levar tudo junto. O dono copia os adicionais de um prato para outro.
 - 01/01/2027: adicionais editados na própria linha (nome e preço), sem janelas do navegador, e com subir e descer para mudar a ordem em que o cliente vê.
 - 01/01/2027: endereço do cliente confiável para o limite de login (na Vercel, o cabeçalho que ela mesma escreve; fora dela, o que o proxy acrescentou, não o que o cliente inventou). Editar nome e preço de um adicional.
 - 01/01/2027: miniatura da foto (480 px) feita no navegador e usada na lista do cardápio; a foto grande fica para o detalhe. Apagar uma categoria agora apaga do disco as fotos e os 3D dos pratos arquivados dela.

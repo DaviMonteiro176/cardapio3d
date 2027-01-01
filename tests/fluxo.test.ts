@@ -111,6 +111,23 @@ describe("fila do bar", () => {
     expect(prontos.map((p) => p.destino)).toEqual(["bar"]);
   });
 
+  it("cada fila vê como está a outra metade do mesmo envio", async () => {
+    const r = await pedir("demo-mesa-6", [["Tropeiro", 1], ["Cerveja 600 ml", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: r.sessaoId });
+    let cozinha = await painelCozinha(db, restauranteId);
+    let bar = await painelCozinha(db, restauranteId, "bar");
+    expect(cozinha.pedidos[0].outra_fila).toBe("recebido");
+    expect(bar.pedidos[0].outra_fila).toBe("recebido");
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: bar.pedidos[0].id, status: "pronto" });
+    cozinha = await painelCozinha(db, restauranteId);
+    expect(cozinha.pedidos[0].outra_fila).toBe("pronto");
+    // Um pedido só de comida, mandado depois, não tem outra metade.
+    await pedir("demo-mesa-6", [["Pastel de angu", 1]], "Bia");
+    cozinha = await painelCozinha(db, restauranteId);
+    bar = await painelCozinha(db, restauranteId, "bar");
+    expect(cozinha.pedidos.find((p) => p.nome_cliente === "Bia")!.outra_fila).toBeNull();
+  });
+
   it("só bebida não aparece na cozinha", async () => {
     const r = await pedir("demo-mesa-2", [["Cerveja 600 ml", 1]]);
     expect(r.pedidoIds).toHaveLength(1);

@@ -7,7 +7,15 @@ import LigarSom from "./LigarSom";
 import ManterTelaAcesa from "./ManterTelaAcesa";
 import { usarAcao } from "./usarAcao";
 
-type PedidoCozinha = PedidoVisao & { mesa: number; observacao: string };
+type PedidoCozinha = PedidoVisao & { mesa: number; observacao: string; outra_fila: string | null };
+
+/** Frase sobre a outra metade do envio (bebida para a cozinha, comida para o bar). */
+function textoOutraFila(destino: "cozinha" | "bar", status: string | null): string | null {
+  if (!status || status === "recusado" || status === "entregue") return null;
+  const oque = destino === "cozinha" ? "A bebida" : "A comida";
+  if (status === "pronto") return `${oque} desta mesa já está pronta`;
+  return `${oque} desta mesa está ${status === "preparando" ? "em preparo" : "na fila"}`;
+}
 
 const PROXIMO: Record<string, { status: string; rotulo: string }> = {
   recebido: { status: "preparando", rotulo: "Começar a preparar" },
@@ -72,6 +80,14 @@ export default function PainelCozinha({ slug, destino = "cozinha" }: { slug: str
               <span className="suave">{p.nome_cliente || "Sem nome"}</span>
               <span className={`selo ${p.status === "preparando" ? "alerta" : ""}`}>{NOMES_STATUS[p.status]}</span>
             </div>
+            {textoOutraFila(destino, p.outra_fila) && (
+              <p
+                className={`pequeno ${p.outra_fila === "pronto" ? "" : "suave"}`}
+                style={{ margin: "4px 0", color: p.outra_fila === "pronto" ? "var(--ok)" : undefined, fontWeight: p.outra_fila === "pronto" ? 600 : undefined }}
+              >
+                {textoOutraFila(destino, p.outra_fila)}
+              </p>
+            )}
             <ul style={{ paddingLeft: 18 }}>
               {p.itens.map((i, n) => (
                 <li key={n} style={{ fontSize: "1.05rem" }}>

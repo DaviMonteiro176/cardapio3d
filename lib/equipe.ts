@@ -117,8 +117,14 @@ export async function painelCozinha(db: Db, restauranteId: number, destino: Dest
     observacao: string;
     criado_em: string;
     mesa: number;
+    outra_fila: StatusPedido | null;
   }>(
-    `SELECT p.id, p.status, p.nome_cliente, p.observacao, p.criado_em, m.numero AS mesa
+    // outra_fila: situação da outra metade do mesmo envio (a bebida, para a cozinha;
+    // a comida, para o bar), para o garçom levar tudo junto.
+    `SELECT p.id, p.status, p.nome_cliente, p.observacao, p.criado_em, m.numero AS mesa,
+            (SELECT o.status FROM pedidos o
+              WHERE o.sessao_id = p.sessao_id AND o.criado_em = p.criado_em AND o.destino <> p.destino
+              LIMIT 1) AS outra_fila
        FROM pedidos p
        JOIN sessoes_mesa s ON s.id = p.sessao_id
        JOIN mesas m ON m.id = s.mesa_id
@@ -442,6 +448,40 @@ export async function executarAcao(db: Db, restauranteId: number, corpo: unknown
       if (linhas.length === 0) throw naoEncontrado("Categoria");
       // Vale para os próximos pedidos. Os que já estão numa fila ficam nela.
       return { ok: true };
+    }
+    case "copiar_adicionais": {
+      // Copia os adicionais de um prato para outro (ex.: os mesmos molhos em todos os lanches).
+      // Pula os que o prato de destino já tem com o mesmo nome e respeita o limite por prato.
+      const de = inteiroPositivo(a.dePratoId, "Prato de origem");
+      const para = inteiroPositivo(a.paraPratoId, "Prato de destino");
+      if (de === para) throw new ErroDeNegocio("Escolha outro prato para copiar.");
+      const donos = await db.query<{ id: number }>("SELECT id FROM pratos WHERE id = ANY($1::int[]) AND restaurante_id = $2", [
+        [de, para],
+        restauranteId,
+      ]);
+      if (donos.length !== 2) throw naoEncontrado("Prato");
+      return db.transaction(async (tx) => {
+        const origem = await tx.query<{ nome: string; preco_centavos: number }>(
+          "SELECT nome, preco_centavos FROM adicionais WHERE prato_id = $1 ORDER BY ordem, id",
+          [de],
+        );
+        const destino = await tx.query<{ nome: string }>("SELECT nome FROM adicionais WHERE prato_id = $1", [para]);
+        const ja = new Set(destino.map((d) => d.nome.trim().toLowerCase()));
+        const novos = origem.filter((o) => !ja.has(o.nome.trim().toLowerCase()));
+        if (destino.length + novos.length > MAX_ADICIONAIS) {
+          throw new ErroDeNegocio(`O prato ficaria com mais de ${MAX_ADICIONAIS} adicionais.`);
+        }
+        let ordem = destino.length;
+        for (const n of novos) {
+          await tx.query("INSERT INTO adicionais (prato_id, nome, preco_centavos, ordem) VALUES ($1, $2, $3, $4)", [
+            para,
+            n.nome,
+            n.preco_centavos,
+            ordem++,
+          ]);
+        }
+        return { ok: true, copiados: novos.length };
+      });
     }
     case "mover_adicional": {
       const adicionalId = inteiroPositivo(a.adicionalId, "Adicional");

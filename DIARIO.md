@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 01/01/2027, 12h40 (rodada 24): a outra metade do pedido e copiar adicionais
+
+- Feito: `painelCozinha` devolve `outra_fila`, a situação da outra parte do mesmo envio (mesma sessão, mesma hora, outra fila). A cozinha vê "A bebida desta mesa já está pronta" em verde, ou "está na fila"/"em preparo"; o bar vê o mesmo sobre a comida.
+- Feito: ação `copiar_adicionais` (pula os que o destino já tem com o mesmo nome, sem diferença de maiúscula, e não copia pela metade se passaria de 10). No painel do dono, "Copiar os adicionais de" com os outros pratos que têm adicionais.
+- Revisão (pedidos): conferi que ligar as partes pelo mesmo horário é seguro: as partes nascem na mesma transação (mesmo `now()`), e dois envios da mesma mesa não coincidem porque a mesa fica travada durante o envio. Deixei no ROADMAP uma coluna própria para isso.
+- Testes: 123 passando (2 novos), build e teste de fumaça ok.
+- Próximo: juntar prato e bebida prontos num card do garçom; faxina de arquivos órfãos.
+
 ## 01/01/2027, 09h40 (rodada 23): editar e ordenar adicionais
 
 - Feito: a edição de adicional usava duas janelas `prompt()` do navegador, ruins no celular. Virou um formulário na própria linha, com Salvar e Cancelar.

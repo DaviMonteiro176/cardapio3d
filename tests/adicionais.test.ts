@@ -216,3 +216,37 @@ describe("ordem dos adicionais", () => {
     ).rejects.toThrow(/Direção/);
   });
 });
+
+describe("copiar adicionais", () => {
+  it("copia para outro prato, pula os repetidos e respeita o limite", async () => {
+    const batata = pratos["Batata frita"].id;
+    const tropeiro = pratos["Tropeiro"].id;
+    await executarAcao(db, restauranteId, { acao: "criar_adicional", pratoId: tropeiro, nome: "maionese da casa", precoCentavos: 250 });
+    const r = (await executarAcao(db, restauranteId, { acao: "copiar_adicionais", dePratoId: batata, paraPratoId: tropeiro })) as {
+      copiados: number;
+    };
+    expect(r.copiados).toBe(1);
+    const copia = (await buscarCardapio(db, restauranteId)).flatMap((c) => c.pratos).find((p) => p.id === tropeiro)!.adicionais;
+    expect(copia.map((x) => [x.nome, x.preco_centavos])).toEqual([
+      ["maionese da casa", 250],
+      ["Cheddar e bacon", 900],
+    ]);
+    await expect(
+      executarAcao(db, restauranteId, { acao: "copiar_adicionais", dePratoId: batata, paraPratoId: batata }),
+    ).rejects.toThrow(/outro prato/);
+    const [outro] = await db.query<{ id: number }>(
+      "INSERT INTO restaurantes (slug, nome, pin_hash) VALUES ('outro5', 'Outro', 'x:y') RETURNING id",
+    );
+    await expect(
+      executarAcao(db, outro.id, { acao: "copiar_adicionais", dePratoId: batata, paraPratoId: tropeiro }),
+    ).rejects.toMatchObject({ status: 404 });
+    // Destino quase cheio: não copia pela metade.
+    for (let i = 0; i < 8; i++) {
+      await executarAcao(db, restauranteId, { acao: "criar_adicional", pratoId: pratos["Pastel de angu"].id, nome: `Molho ${i}`, precoCentavos: 100 });
+    }
+    await executarAcao(db, restauranteId, { acao: "criar_adicional", pratoId: pratos["Pastel de angu"].id, nome: "Molho 8", precoCentavos: 100 });
+    await expect(
+      executarAcao(db, restauranteId, { acao: "copiar_adicionais", dePratoId: batata, paraPratoId: pratos["Pastel de angu"].id }),
+    ).rejects.toThrow(/mais de 10/);
+  });
+});

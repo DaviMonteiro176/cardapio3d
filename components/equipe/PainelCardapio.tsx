@@ -210,10 +210,13 @@ function Setas({
 /** Adicionais de um prato (ex.: bacon extra): criar, pausar e apagar. */
 function Adicionais({
   prato,
+  outros,
   ocupado,
   agir,
 }: {
   prato: Prato;
+  /** Outros pratos que têm adicionais, para copiar deles. */
+  outros: Prato[];
   ocupado: boolean;
   agir: (corpo: Record<string, unknown>) => Promise<unknown>;
 }) {
@@ -337,6 +340,27 @@ function Adicionais({
           Adicionar
         </button>
       </form>
+      {outros.length > 0 && (
+        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", marginTop: 6 }}>
+          Copiar os adicionais de
+          <select
+            value=""
+            disabled={ocupado}
+            style={{ width: "auto" }}
+            onChange={(e) => {
+              const de = Number(e.target.value);
+              if (de) agir({ acao: "copiar_adicionais", dePratoId: de, paraPratoId: prato.id });
+            }}
+          >
+            <option value="">escolha um prato</option>
+            {outros.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nome} ({o.adicionais.length})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {aviso && <p className="erro">{aviso}</p>}
     </details>
   );
@@ -475,7 +499,12 @@ export default function PainelCardapio({ slug }: { slug: string }) {
                     </span>
                   </div>
                   <PreviaModelo prato={p} ocupado={ocupado} agir={agir} />
-                  <Adicionais prato={p} ocupado={ocupado} agir={agir} />
+                  <Adicionais
+                    prato={p}
+                    outros={categorias.flatMap((c2) => c2.pratos).filter((o) => o.id !== p.id && !o.arquivado && o.adicionais.length > 0)}
+                    ocupado={ocupado}
+                    agir={agir}
+                  />
                   </div>
                 ),
               )}
