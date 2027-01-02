@@ -8,7 +8,7 @@ import { ehFotoPlana, modeloVerNaMesa, type Categoria, type Prato } from "@/lib/
 import { formatarReais } from "@/lib/dinheiro";
 import { enviar } from "./cliente-api";
 import Folha from "./Folha";
-import { filtrarCardapio, nomesAdicionais, precoUnitario, restaurarCarrinho, type ItemCarrinho, type ItemSalvo } from "./carrinho";
+import { filtrarCardapio, nomesAdicionais, paraSalvar, precoUnitario, restaurarCarrinho, type ItemCarrinho, type ItemSalvo } from "./carrinho";
 
 const VerNaMesa = dynamic(() => import("./VerNaMesa"), { ssr: false });
 
@@ -86,13 +86,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   }, [chaveCarrinho, categorias]);
   useEffect(() => {
     if (!chaveCarrinho || !carregado) return;
-    const itens: ItemSalvo[] = [...carrinho.values()].map((i) => ({
-      pratoId: i.prato.id,
-      nome: i.prato.nome,
-      quantidade: i.quantidade,
-      observacao: i.observacao,
-      adicionais: i.adicionais,
-    }));
+    const itens: ItemSalvo[] = paraSalvar(carrinho);
     try {
       sessionStorage.setItem(chaveCarrinho, JSON.stringify(itens));
     } catch {
@@ -100,6 +94,28 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     }
   }, [carrinho, chaveCarrinho, carregado]);
 
+
+  // Ao abrir o carrinho, confere com a cozinha o que acabou enquanto o cliente escolhia,
+  // para ele saber antes de tocar em enviar (o servidor também recusa, mas só no envio).
+  const [avisoEsgotado, setAvisoEsgotado] = useState<string | null>(null);
+  async function abrirCarrinho() {
+    setVerCarrinho(true);
+    setAvisoEsgotado(null);
+    if (modoGarcom) return;
+    try {
+      const res = await fetch(`/api/mesa/${token}/cardapio`, { cache: "no-store" });
+      if (!res.ok) return;
+      const { categorias: agora } = (await res.json()) as { categorias: Categoria[] };
+      setCarrinho((atual) => {
+        const { carrinho: conferido, removidos } = restaurarCarrinho(paraSalvar(atual), agora);
+        if (removidos.length > 0) setAvisoEsgotado(`Acabou enquanto você escolhia e saiu do pedido: ${removidos.join(", ")}.`);
+        // Usa o cardápio de agora também para o preço: se o dono mudou, o total mostra o que vai ser cobrado.
+        return conferido;
+      });
+    } catch {
+      // Sem rede agora: o envio confere de novo no servidor.
+    }
+  }
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
   const total = itens.reduce((s, i) => s + precoUnitario(i) * i.quantidade, 0);
@@ -246,7 +262,7 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       {qtdTotal > 0 && (
         <div className="barra-fixa">
           <div className="conteudo">
-            <button className="primario" onClick={() => setVerCarrinho(true)}>
+            <button className="primario" onClick={abrirCarrinho}>
               Ver pedido ({qtdTotal}) · {formatarReais(total)}
             </button>
           </div>
@@ -325,6 +341,11 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
       {verCarrinho && (
         <Folha rotulo="Seu pedido" aoFechar={() => setVerCarrinho(false)}>
             <h2>Seu pedido</h2>
+            {avisoEsgotado && (
+              <p className="aviso" role="status">
+                {avisoEsgotado}
+              </p>
+            )}
             <div className="lista">
               {itens.map((i) => (
                 <div key={i.prato.id} className="linha" style={{ alignItems: "center" }}>

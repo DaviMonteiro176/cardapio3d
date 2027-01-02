@@ -18,6 +18,17 @@ export function nomesAdicionais(i: ItemCarrinho): string {
 
 export type ItemSalvo = { pratoId: number; nome?: string; quantidade: number; observacao: string; adicionais: number[] };
 
+/** O carrinho no formato guardado (e no formato que o restaurarCarrinho entende). */
+export function paraSalvar(carrinho: Map<number, ItemCarrinho>): ItemSalvo[] {
+  return [...carrinho.values()].map((i) => ({
+    pratoId: i.prato.id,
+    nome: i.prato.nome,
+    quantidade: i.quantidade,
+    observacao: i.observacao,
+    adicionais: i.adicionais,
+  }));
+}
+
 /**
  * Remonta o carrinho guardado com o cardápio de agora: some o prato que saiu
  * ou acabou e o adicional que não existe mais, e a quantidade fica no limite.

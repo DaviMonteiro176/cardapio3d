@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 06h40 (rodada 30): carrinho confere o que acabou
+
+- Feito: ao abrir o carrinho, o cardápio do cliente busca o cardápio de agora (`GET /api/mesa/[token]/cardapio`) e tira o prato ou adicional que acabou enquanto ele escolhia, com o aviso "Acabou enquanto você escolhia e saiu do pedido". O total passa a usar o preço atual. Antes, o cliente só descobria no erro do envio.
+- Feito: `paraSalvar` em components/carrinho.ts, usado ao guardar o carrinho na aba e nessa conferência.
+- Revisão (telas do cliente): o carrinho guardado e o conferido passam pela mesma função (`restaurarCarrinho`), então os limites (20 unidades, 200 letras na observação) valem nos dois caminhos. Sem rede, a conferência é pulada e o servidor confere no envio.
+- Testes: 129 passando (1 novo), teste de fumaça com 2 verificações novas, build ok.
+- Próximo: medir o USDZ; faxina automática de arquivos.
+
 ## 02/01/2027, 03h40 (rodada 29): pratos que mais demoram
 
 - Feito: `vendasDoDia` devolve `preparo_por_prato`, os 5 pratos com maior tempo médio da entrada na fila até ficar pronto. Como o pedido fica pronto inteiro, o tempo do pedido conta para cada prato dele, uma vez por pedido. A tela de vendas mostra "Pratos que mais demoraram" (quando há dois ou mais) e a planilha ganha uma linha por prato.

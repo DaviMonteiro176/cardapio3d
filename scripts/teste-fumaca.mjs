@@ -64,6 +64,9 @@ try {
   const cardapio = await req("GET", "/m/demo-mesa-1");
   conferir("cardápio da mesa abre", cardapio.status === 200 && cardapio.texto.includes("Tropeiro"));
   conferir("mesa inexistente dá 404", (await req("GET", "/m/nao-existe")).status === 404);
+  const cardapioAgora = await req("GET", "/api/mesa/demo-mesa-1/cardapio");
+  conferir("carrinho confere o cardápio de agora", cardapioAgora.status === 200 && cardapioAgora.json?.categorias?.length === 3, cardapioAgora.texto);
+  conferir("cardápio de mesa inexistente dá 404", (await req("GET", "/api/mesa/nao-existe/cardapio")).status === 404);
 
   const pedido = await req("POST", "/api/mesa/demo-mesa-1/pedidos", { nomeCliente: "Ana", itens: [{ pratoId: 4, quantidade: 2 }] });
   conferir("pedido criado aguardando o garçom", pedido.status === 201 && pedido.json?.status === "aguardando_aprovacao", pedido.texto);

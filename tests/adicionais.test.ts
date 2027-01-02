@@ -151,6 +151,29 @@ describe("carrinho guardado na aba", async () => {
     expect(restaurarCarrinho("lixo", cardapio).carrinho.size).toBe(0);
     expect(restaurarCarrinho([null, 3, { pratoId: "x" }], cardapio)).toEqual({ carrinho: new Map(), removidos: [] });
   });
+
+  it("ao abrir o carrinho, confere com o cardápio de agora: tira o que acabou e usa o preço novo", async () => {
+    const { paraSalvar } = await import("@/components/carrinho");
+    const antes = await buscarCardapio(db, restauranteId);
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const { carrinho } = restaurarCarrinho(
+      [
+        { pratoId: pratos["Batata frita"].id, quantidade: 1, observacao: "", adicionais: [bacon] },
+        { pratoId: pratos["Suco de laranja"].id, quantidade: 2, observacao: "sem gelo", adicionais: [] },
+      ],
+      antes,
+    );
+    // Enquanto o cliente escolhia: a cozinha pausou o bacon e o dono mudou o preço do suco.
+    await executarAcao(db, restauranteId, { acao: "alternar_adicional", adicionalId: bacon });
+    await db.query("UPDATE pratos SET preco_centavos = 1000 WHERE id = $1", [pratos["Suco de laranja"].id]);
+    const agora = await buscarCardapio(db, restauranteId);
+    const r = restaurarCarrinho(paraSalvar(carrinho), agora);
+    expect(r.removidos).toEqual(["um adicional de Batata frita"]);
+    expect(r.carrinho.get(pratos["Batata frita"].id)!.adicionais).toEqual([]);
+    const suco = r.carrinho.get(pratos["Suco de laranja"].id)!;
+    expect(suco).toMatchObject({ quantidade: 2, observacao: "sem gelo" });
+    expect(precoUnitario(suco)).toBe(1000);
+  });
 });
 
 describe("busca no cardápio do cliente", async () => {
