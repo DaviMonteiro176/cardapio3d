@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { movimentarDemo } from "./movimento-demo.mjs";
 
 const PORTA = process.env.PORTA_FUMACA ?? "3199";
 const BASE = `http://localhost:${PORTA}`;
@@ -173,6 +174,22 @@ try {
   conferir("cozinha não cria PIN", (await req("POST", "/api/equipe/bar-demo/acao", { acao: "definir_pin", papel: "caixa", pin: "135791" })).status === 403);
   const caixaPelaCozinha = await req("GET", "/equipe/bar-demo/caixa");
   conferir("página do caixa manda a cozinha de volta ao início", caixaPelaCozinha.status !== 200 || !caixaPelaCozinha.texto.includes("Contas"));
+
+  // O roteiro que enche as telas da demonstração precisa rodar até o fim.
+  let movimento = "";
+  try {
+    await movimentarDemo(BASE);
+  } catch (e) {
+    movimento = e.message;
+  }
+  conferir("movimento de demonstração roda", movimento === "", movimento);
+  await req("POST", "/api/equipe/bar-demo/login", { pin: "1234" });
+  const filaCozinha = await req("GET", "/api/equipe/bar-demo/painel?visao=cozinha");
+  conferir("movimento deixa prato em preparo", (filaCozinha.json?.pedidos ?? []).some((p) => p.status === "preparando"), filaCozinha.texto);
+  const garcomMov = await req("GET", "/api/equipe/bar-demo/painel?visao=garcom");
+  conferir("movimento deixa mesa para aprovar", (garcomMov.json?.aprovacoes?.length ?? 0) >= 1, garcomMov.texto);
+  const vendasMov = await req("GET", "/api/equipe/bar-demo/painel?visao=vendas");
+  conferir("movimento fecha uma conta a mais", vendasMov.json?.mesas_fechadas === 2, vendasMov.texto);
 } catch (e) {
   console.error(e);
   falhas++;

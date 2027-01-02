@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fumaca": "node scripts/teste-fumaca.mjs",
+    "demo:movimento": "node scripts/movimento-demo.mjs",
     "verificar": "npm run typecheck && npm test && npm run build && npm run fumaca"
   },
   "dependencies": {

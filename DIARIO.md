@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 00h40 (rodada 28): movimento de demonstração
+
+- Motivo: o Davi quis ver como as telas estão. Não consegui tirar prints (a nuvem não abre navegador), e rodando no computador dele as telas da equipe começariam vazias.
+- Feito: `npm run demo:movimento` (scripts/movimento-demo.mjs), só com `fetch`, sem pacote novo. Com o app rodando, enche a demonstração: mesa 2 esperando o garçom, mesa 3 na fila da cozinha e do bar, mesa 4 com prato em preparo, bebida pronta e chamando o garçom, mesa 5 pedindo a conta, mesa 6 fechada no Pix. README explica.
+- Feito: o teste de fumaça roda o movimento no fim e confere prato em preparo, mesa para aprovar e duas mesas fechadas nas vendas.
+- Revisão (pedidos): rodei o movimento duas vezes seguidas num banco novo; a segunda foi barrada pela proteção de pedido repetido (certo). A mensagem do script mandava "rodar o npm run dev" nesse caso; agora só diz isso quando o app não responde, e no 409 explica que é preciso esperar 10 segundos.
+- Testes: 127 passando, build ok, teste de fumaça com 4 verificações novas.
+- Próximo: tempo de preparo por prato; medir o USDZ.
+
 ## 01/01/2027, 21h40 (rodada 27): preparo por fila e atalho no erro
 
 - Feito: `vendasDoDia` devolve `preparo_por_fila` (cozinha e bar, com minutos e número de pedidos). A tela de vendas mostra "Cozinha: 25 min · Bar: 4 min" quando há as duas filas, e a planilha ganha uma linha para cada.

@@ -40,6 +40,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 
 ## Ideias
 
+- [ ] Botão "Encher com pedidos de exemplo" no painel do dono, só no restaurante de demonstração, para quem não usa terminal.
+- [ ] Página de apresentação (/demo) com links para cada tela e o PIN, para mostrar o sistema a um restaurante.
 - [ ] Instalar o painel da equipe na tela inicial (PWA) e notificação no celular do garçom.
 - [ ] Modo escuro para a tela da cozinha.
 - [ ] Cardápio em inglês para turistas.

@@ -20,6 +20,13 @@ Abra http://localhost:3000. O banco local é criado sozinho em `./.data/pglite`,
 - Cliente: http://localhost:3000/m/demo-mesa-1
 - Equipe: http://localhost:3000/equipe/bar-demo (PIN `1234`)
 
+As telas da equipe começam vazias. Para ver cozinha, bar, garçom, caixa e vendas com pedidos em todos os estados,
+deixe o `npm run dev` rodando e, em outro terminal:
+
+```bash
+npm run demo:movimento
+```
+
 ## Verificar
 
 ```bash
