@@ -16,6 +16,7 @@ type Vendas = {
   preparo_medio_minutos: number | null;
   pedidos_com_preparo: number;
   preparo_por_fila: { destino: "cozinha" | "bar"; minutos: number; pedidos: number }[];
+  preparo_por_prato: { nome: string; minutos: number; pedidos: number }[];
 };
 
 const FORMAS: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
@@ -97,6 +98,25 @@ export default function PainelVendas({ slug }: { slug: string }) {
               )}
             </div>
           </div>
+
+          {dados.preparo_por_prato.length > 1 && (
+            <div style={{ marginTop: 16 }}>
+              <h3>Pratos que mais demoraram</h3>
+              <p className="suave pequeno">
+                Tempo médio do pedido em que o prato veio, da entrada na fila até ficar pronto.
+              </p>
+              <div className="lista">
+                {dados.preparo_por_prato.map((f) => (
+                  <div key={f.nome} className="cartao linha">
+                    <span>
+                      {f.nome} <span className="suave pequeno">· {f.pedidos} pedido(s)</span>
+                    </span>
+                    <strong>{f.minutos} min</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="colunas" style={{ marginTop: 16 }}>
             <div>

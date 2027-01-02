@@ -680,6 +680,22 @@ describe("vendas do dia", () => {
     expect(vendasEmCsv(v)).toContain('"Preparo na cozinha (min)";"25"');
   });
 
+  it("tempo de preparo por prato mostra o prato mais lento primeiro, contando cada pedido uma vez", async () => {
+    const lento = await pedir("demo-mesa-6", [["Tropeiro", 1], ["Frango com quiabo", 1]]);
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: lento.sessaoId });
+    await db.query("UPDATE pedidos SET recebido_em = now() - interval '30 minutes' WHERE id = $1", [lento.pedidoId]);
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: lento.pedidoId, status: "pronto" });
+    const rapido = await pedir("demo-mesa-6", [["Tropeiro", 2]]);
+    await db.query("UPDATE pedidos SET recebido_em = now() - interval '10 minutes' WHERE id = $1", [rapido.pedidoId]);
+    await executarAcao(db, restauranteId, { acao: "avancar_pedido", pedidoId: rapido.pedidoId, status: "pronto" });
+    const v = await vendasDoDia(db, restauranteId, hoje());
+    expect(v.preparo_por_prato).toEqual([
+      { nome: "Frango com quiabo", minutos: 30, pedidos: 1 },
+      { nome: "Tropeiro", minutos: 20, pedidos: 2 },
+    ]);
+    expect(vendasEmCsv(v)).toContain('"Preparo de Frango com quiabo (min)";"30"');
+  });
+
   it("o dia de trabalho vira às 5h: a madrugada conta no dia anterior", async () => {
     // 1h de sábado em São Paulo (4h UTC) ainda é sexta; 6h de sábado já é sábado.
     expect(diaOperacional(new Date("2027-01-02T04:00:00Z"), 5)).toBe("2027-01-01");

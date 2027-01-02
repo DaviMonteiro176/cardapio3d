@@ -2,6 +2,13 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 03h40 (rodada 29): pratos que mais demoram
+
+- Feito: `vendasDoDia` devolve `preparo_por_prato`, os 5 pratos com maior tempo médio da entrada na fila até ficar pronto. Como o pedido fica pronto inteiro, o tempo do pedido conta para cada prato dele, uma vez por pedido. A tela de vendas mostra "Pratos que mais demoraram" (quando há dois ou mais) e a planilha ganha uma linha por prato.
+- Revisão (equipe): conferi que as ações de adicionais, chamados e cópia de adicionais só mexem em dados do próprio restaurante. Nada errado encontrado; atender um chamado já atendido é inofensivo.
+- Testes: 128 passando (1 novo), build e teste de fumaça ok.
+- Próximo: medir o USDZ; faxina automática de arquivos.
+
 ## 02/01/2027, 00h40 (rodada 28): movimento de demonstração
 
 - Motivo: o Davi quis ver como as telas estão. Não consegui tirar prints (a nuvem não abre navegador), e rodando no computador dele as telas da equipe começariam vazias.

@@ -21,7 +21,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: planilha de um período (semana, mês), não só de um dia.
 - [ ] Modo "tela cheia" da cozinha, com letras maiores e sem o menu, para tablet na parede.
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
-- [ ] Vendas: tempo de preparo por prato, para achar o prato que atrasa a cozinha.
 - [ ] Avisar o cliente, antes de enviar, que um prato do carrinho acabou enquanto ele escolhia (hoje o aviso vem no erro do envio).
 - [ ] Coluna própria para ligar as partes do mesmo envio (hoje a ligação é pela mesma hora da transação, que funciona porque a mesa fica travada).
 - [ ] Rodar a faxina de arquivos sozinha, de vez em quando (hoje é pelo botão do dono).
@@ -35,6 +34,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Adicionais diferentes por unidade no carrinho (hoje os adicionais marcados valem para todas as unidades do mesmo prato).
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
 - [ ] Vendas: adicionais mais pedidos e quanto rendem no dia.
+- [ ] Tempo de preparo por prato medido por item (a cozinha marca cada prato pronto), não pelo pedido inteiro.
+- [ ] Aviso na cozinha quando um pedido passa do tempo médio daquele prato.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.
 - [ ] Revisão de acessibilidade: contraste, rótulos, navegação por teclado e leitores de tela.
 
