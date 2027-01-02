@@ -22,7 +22,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Modo "tela cheia" da cozinha, com letras maiores e sem o menu, para tablet na parede.
 - [ ] Busca também por adicional (ex.: "bacon") e sinônimos simples (refri, refrigerante).
 - [ ] Coluna própria para ligar as partes do mesmo envio (hoje a ligação é pela mesma hora da transação, que funciona porque a mesa fica travada).
-- [ ] Rodar a faxina de arquivos sozinha, de vez em quando (hoje é pelo botão do dono).
 - [ ] Teste de concorrência de verdade (duas conexões ao mesmo tempo) para as trocas de estado, num Postgres real.
 - [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
@@ -35,6 +34,8 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Vendas: adicionais mais pedidos e quanto rendem no dia.
 - [ ] Avisar o cliente quando o preço de um prato do carrinho mudou desde que ele escolheu (hoje o total só se atualiza).
 - [ ] Mesmo aviso de "acabou" na tela de lançar pedido do garçom, que hoje só descobre no envio.
+- [ ] Guardar a hora da última faxina no banco, para valer entre servidores (hoje fica na memória de cada um).
+- [ ] Mostrar ao dono quanto espaço as fotos e modelos ocupam.
 - [ ] Tempo de preparo por prato medido por item (a cozinha marca cada prato pronto), não pelo pedido inteiro.
 - [ ] Aviso na cozinha quando um pedido passa do tempo médio daquele prato.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.

@@ -40,3 +40,28 @@ export async function faxinaArquivos(db: Db, agora = Date.now(), idadeMinima = I
   }
   return { apagados, em_uso: emUso.size, recentes };
 }
+
+/** De quanto em quanto tempo a faxina roda sozinha. */
+export const INTERVALO_FAXINA_MS = 24 * 60 * 60 * 1000;
+let ultimaFaxina = 0;
+
+/**
+ * Faxina automática: roda depois de um envio de foto ou modelo, no máximo uma vez por dia
+ * em cada servidor. Guarda a hora na memória do processo; se o servidor reinicia, a próxima
+ * roda no primeiro envio, o que é inofensivo (só apaga o que tem mais de uma hora e nenhum
+ * prato usa). Nunca lança erro: a faxina não pode atrapalhar o envio que a chamou.
+ */
+export async function faxinaDeTempoEmTempo(db: Db, agora = Date.now()) {
+  if (agora - ultimaFaxina < INTERVALO_FAXINA_MS) return null;
+  ultimaFaxina = agora;
+  try {
+    return await faxinaArquivos(db, agora);
+  } catch {
+    return null;
+  }
+}
+
+/** Só para os testes: esquece quando foi a última faxina. */
+export function esquecerUltimaFaxina() {
+  ultimaFaxina = 0;
+}

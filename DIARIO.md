@@ -2,6 +2,14 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 09h40 (rodada 31): faxina de arquivos sozinha
+
+- Feito: `faxinaDeTempoEmTempo` em lib/faxina.ts. Depois de um envio de foto ou modelo 3D, o servidor responde e, em seguida (com `after` do Next), apaga os arquivos sem uso, no máximo uma vez por dia por servidor. A regra de segurança é a mesma do botão: só apaga arquivo com nome gerado pelo sistema, que nenhum prato usa e que tem mais de uma hora. Erro na faxina nunca atrapalha o envio.
+- Feito: o painel do cardápio explica que a limpeza também é automática.
+- Revisão (telas da equipe): conferi que o caixa manda o total que viu ao fechar a conta (o servidor recusa se a mesa pediu algo no meio) e que o botão de faxina fica travado enquanto roda. Nada errado encontrado.
+- Testes: 130 passando (1 novo), build e teste de fumaça ok.
+- Próximo: medir o USDZ.
+
 ## 02/01/2027, 06h40 (rodada 30): carrinho confere o que acabou
 
 - Feito: ao abrir o carrinho, o cardápio do cliente busca o cardápio de agora (`GET /api/mesa/[token]/cardapio`) e tira o prato ou adicional que acabou enquanto ele escolhia, com o aviso "Acabou enquanto você escolhia e saiu do pedido". O total passa a usar o preço atual. Antes, o cliente só descobria no erro do envio.

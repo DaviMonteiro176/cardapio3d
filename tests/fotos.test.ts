@@ -176,4 +176,25 @@ describe("faxina de arquivos sem uso", async () => {
     expect(await lerArquivo(nomeLocal(usada.foto_url)!)).not.toBeNull();
     expect(await lerArquivo(nomeLocal(usada.miniatura_url)!)).not.toBeNull();
   });
+
+  it("a faxina automática roda no máximo uma vez por dia", async () => {
+    const { faxinaDeTempoEmTempo, esquecerUltimaFaxina, INTERVALO_FAXINA_MS } = await import("@/lib/faxina");
+    esquecerUltimaFaxina();
+    const sobra = join(pasta, "cccccccccccccccccccccccc.jpg");
+    writeFileSync(sobra, JPG);
+    const antiga = (Date.now() - 2 * 60 * 60 * 1000) / 1000;
+    utimesSync(sobra, antiga, antiga);
+    const agora = Date.now();
+    // Outros testes deixam sobras na mesma pasta, então conta pelo menos esta.
+    expect((await faxinaDeTempoEmTempo(db, agora))?.apagados).toBeGreaterThanOrEqual(1);
+    expect(existsSync(sobra)).toBe(false);
+    // Outra sobra logo depois espera o dia seguinte.
+    writeFileSync(sobra, JPG);
+    utimesSync(sobra, antiga, antiga);
+    expect(await faxinaDeTempoEmTempo(db, agora + 60_000)).toBeNull();
+    expect(existsSync(sobra)).toBe(true);
+    expect((await faxinaDeTempoEmTempo(db, agora + INTERVALO_FAXINA_MS))?.apagados).toBeGreaterThanOrEqual(1);
+    expect(existsSync(sobra)).toBe(false);
+    esquecerUltimaFaxina();
+  });
 });

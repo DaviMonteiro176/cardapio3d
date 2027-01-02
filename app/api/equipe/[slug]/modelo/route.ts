@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { faxinaDeTempoEmTempo } from "@/lib/faxina";
 import { TAMANHO_MAXIMO_MODELO } from "@/lib/arquivos";
 import { trocarModeloPrato } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
@@ -20,7 +21,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const arquivo = form.get("arquivo");
     if (!(arquivo instanceof File)) throw new ErroDeNegocio("Escolha o arquivo do modelo.");
     const bytes = new Uint8Array(await arquivo.arrayBuffer());
-    return NextResponse.json(await trocarModeloPrato(db, restaurante.id, form.get("pratoId"), form.get("tipo"), bytes));
+    const resultado = await trocarModeloPrato(db, restaurante.id, form.get("pratoId"), form.get("tipo"), bytes);
+    // Depois de responder, aproveita para limpar arquivos sem uso (no máximo uma vez por dia).
+    after(() => faxinaDeTempoEmTempo(db));
+    return NextResponse.json(resultado);
   } catch (e) {
     return respostaDeErro(e);
   }

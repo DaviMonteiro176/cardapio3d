@@ -574,6 +574,8 @@ export default function PainelCardapio({ slug }: { slug: string }) {
             Limpar fotos e 3D sem uso
           </button>{" "}
           {faxina && <span className="suave">{faxina}</span>}
+          <br />
+          <span className="suave">O sistema também faz essa limpeza sozinho, uma vez por dia, depois de um envio de foto ou 3D.</span>
         </p>
       </section>
     </div>

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { faxinaDeTempoEmTempo } from "@/lib/faxina";
 import { TAMANHO_MAXIMO_FOTO, TAMANHO_MAXIMO_MINIATURA } from "@/lib/arquivos";
 import { trocarFotoPrato } from "@/lib/equipe";
 import { ErroDeNegocio } from "@/lib/erros";
@@ -22,7 +23,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const bytes = new Uint8Array(await arquivo.arrayBuffer());
     const mini = form.get("miniatura");
     const miniatura = mini instanceof File ? new Uint8Array(await mini.arrayBuffer()) : null;
-    return NextResponse.json(await trocarFotoPrato(db, restaurante.id, form.get("pratoId"), bytes, miniatura));
+    const resultado = await trocarFotoPrato(db, restaurante.id, form.get("pratoId"), bytes, miniatura);
+    // Depois de responder, aproveita para limpar arquivos sem uso (no máximo uma vez por dia).
+    after(() => faxinaDeTempoEmTempo(db));
+    return NextResponse.json(resultado);
   } catch (e) {
     return respostaDeErro(e);
   }
