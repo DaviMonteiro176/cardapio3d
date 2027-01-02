@@ -72,18 +72,38 @@ export function normalizar(t: string): string {
 }
 
 /**
- * Filtra o cardápio pelo que o cliente digitou: nome, descrição ou categoria.
- * Todas as palavras precisam aparecer. Categoria sem prato que bate some.
+ * Palavras que o cliente usa e o cardápio escreve de outro jeito. Cada grupo vale como
+ * a mesma coisa na busca (já sem acento e em minúsculas).
+ */
+const SINONIMOS: string[][] = [
+  ["refri", "refrigerante"],
+  ["cerva", "breja", "cerveja", "chope", "chopp"],
+  ["petisco", "porcao", "tira-gosto", "tiragosto"],
+  ["bife", "file"],
+  ["batatinha", "batata"],
+  ["agua", "h2o"],
+];
+const GRUPO = new Map(SINONIMOS.flatMap((g) => g.map((w) => [w, g] as const)));
+
+/** Formas que uma palavra da busca pode ter no cardápio. */
+export function formasDaPalavra(palavra: string): string[] {
+  return GRUPO.get(palavra) ?? [palavra];
+}
+
+/**
+ * Filtra o cardápio pelo que o cliente digitou: nome, descrição, categoria ou adicional
+ * ("bacon" acha a batata que tem bacon como adicional). Todas as palavras precisam
+ * aparecer, aceitando os sinônimos simples acima. Categoria sem prato que bate some.
  */
 export function filtrarCardapio(categorias: Categoria[], termo: string): Categoria[] {
-  const palavras = normalizar(termo).split(/\s+/).filter(Boolean);
+  const palavras = normalizar(termo).split(/\s+/).filter(Boolean).map(formasDaPalavra);
   if (palavras.length === 0) return categorias;
   return categorias
     .map((c) => ({
       ...c,
       pratos: c.pratos.filter((p) => {
-        const texto = normalizar(`${p.nome} ${p.descricao} ${c.nome}`);
-        return palavras.every((w) => texto.includes(w));
+        const texto = normalizar(`${p.nome} ${p.descricao} ${c.nome} ${p.adicionais.map((a) => a.nome).join(" ")}`);
+        return palavras.every((formas) => formas.some((w) => texto.includes(w)));
       }),
     }))
     .filter((c) => c.pratos.length > 0);

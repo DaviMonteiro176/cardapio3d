@@ -2,6 +2,13 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 12h40 (rodada 32): busca por adicional e sinônimos
+
+- Feito: a busca do cardápio do cliente também olha os adicionais ("bacon" acha a Batata frita) e aceita sinônimos simples: refri e refrigerante; cerva, breja, chope e cerveja; petisco, porção e tira-gosto; bife e filé; batatinha e batata; água. Todas as palavras continuam precisando aparecer, então "refri laranja" não acha nada.
+- Revisão (segurança): conferi que os cookies da equipe e os PINs são comparados em tempo constante, que as páginas mandam nosniff e a política de referência, e que o endpoint novo da rodada 30 (cardápio da mesa) só mostra o que a própria página da mesa já mostra. Nada errado encontrado.
+- Testes: 131 passando (1 novo), build e teste de fumaça ok.
+- Próximo: medir o USDZ.
+
 ## 02/01/2027, 09h40 (rodada 31): faxina de arquivos sozinha
 
 - Feito: `faxinaDeTempoEmTempo` em lib/faxina.ts. Depois de um envio de foto ou modelo 3D, o servidor responde e, em seguida (com `after` do Next), apaga os arquivos sem uso, no máximo uma vez por dia por servidor. A regra de segurança é a mesma do botão: só apaga arquivo com nome gerado pelo sistema, que nenhum prato usa e que tem mais de uma hora. Erro na faxina nunca atrapalha o envio.

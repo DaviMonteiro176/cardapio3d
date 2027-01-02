@@ -190,6 +190,18 @@ describe("busca no cardápio do cliente", async () => {
     expect(filtrarCardapio(cardapio, "   ")).toBe(cardapio);
     expect(filtrarCardapio(cardapio, "cerveja").map((c) => c.nome)).toEqual(["Bebidas"]);
   });
+
+  it("acha pelo adicional e por sinônimos simples", async () => {
+    const cardapio = await buscarCardapio(db, restauranteId);
+    const nomes = (termo: string) => filtrarCardapio(cardapio, termo).flatMap((c) => c.pratos.map((p) => p.nome));
+    expect(nomes("bacon")).toEqual(["Batata frita"]);
+    expect(nomes("ovo parmegiana")).toEqual(["Filé à parmegiana"]);
+    expect(nomes("refri")).toEqual(["Refrigerante lata"]);
+    expect(nomes("cerva")).toEqual(["Cerveja 600 ml"]);
+    expect(nomes("bife")).toEqual(["Filé à parmegiana"]);
+    // Sinônimo não abre a porta para tudo: as outras palavras continuam valendo.
+    expect(nomes("refri laranja")).toEqual([]);
+  });
 });
 
 describe("editar adicional", () => {
