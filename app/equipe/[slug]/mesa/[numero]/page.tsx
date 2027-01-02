@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { buscarCardapio } from "@/lib/cardapio";
-import { calcularConta, sessaoAtiva } from "@/lib/pedidos";
+import { calcularConta, sessaoAtiva, ultimaRodada } from "@/lib/pedidos";
+import { rodadaParaCarrinho } from "@/components/carrinho";
 import { formatarReais } from "@/lib/dinheiro";
 import { restauranteLogado } from "@/lib/servidor";
 import CardapioCliente from "@/components/CardapioCliente";
@@ -25,6 +26,7 @@ export default async function LancarPedido({ params }: { params: Promise<{ slug:
   // O garçom vê o que a mesa já pediu antes de lançar mais, para não repetir a rodada.
   const sessao = await sessaoAtiva(db, mesa.id);
   const conta = sessao ? await calcularConta(db, sessao.id, restaurante.taxa_servico) : null;
+  const rodada = sessao ? rodadaParaCarrinho(await ultimaRodada(db, sessao.id), categorias) : [];
   return (
     <>
       <div className="pagina-larga" style={{ paddingBottom: 0 }}>
@@ -53,7 +55,7 @@ export default async function LancarPedido({ params }: { params: Promise<{ slug:
           )}
         </section>
       </div>
-      <CardapioCliente token={mesa.token} restaurante={restaurante.nome} mesa={n} categorias={categorias} modoGarcom={{ slug }} />
+      <CardapioCliente token={mesa.token} restaurante={restaurante.nome} mesa={n} categorias={categorias} modoGarcom={{ slug, ultimaRodada: rodada }} />
     </>
   );
 }

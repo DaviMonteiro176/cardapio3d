@@ -30,6 +30,29 @@ export function paraSalvar(carrinho: Map<number, ItemCarrinho>): ItemSalvo[] {
 }
 
 /**
+ * Converte a última rodada da mesa (como foi guardada nos pedidos) para o formato do
+ * carrinho. Os adicionais voltam pelo nome, porque o pedido guarda os nomes; o mesmo
+ * prato repetido na rodada vira uma linha só, somando as unidades.
+ */
+export function rodadaParaCarrinho(
+  linhas: { prato_id: number | null; nome: string; quantidade: number; observacao: string; adicionais: string }[],
+  categorias: Categoria[],
+): ItemSalvo[] {
+  const pratos = new Map(categorias.flatMap((c) => c.pratos).map((p) => [p.id, p]));
+  const porPrato = new Map<number, ItemSalvo>();
+  for (const l of linhas) {
+    if (l.prato_id === null) continue;
+    const nomes = l.adicionais ? l.adicionais.split(", ") : [];
+    const prato = pratos.get(l.prato_id);
+    const ids = prato ? prato.adicionais.filter((a) => nomes.includes(a.nome)).map((a) => a.id) : [];
+    const atual = porPrato.get(l.prato_id);
+    if (atual) atual.quantidade += l.quantidade;
+    else porPrato.set(l.prato_id, { pratoId: l.prato_id, nome: l.nome, quantidade: l.quantidade, observacao: l.observacao, adicionais: ids });
+  }
+  return [...porPrato.values()];
+}
+
+/**
  * Remonta o carrinho guardado com o cardápio de agora: some o prato que saiu
  * ou acabou e o adicional que não existe mais, e a quantidade fica no limite.
  */

@@ -24,7 +24,6 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Teste de concorrência de verdade (duas conexões ao mesmo tempo) para as trocas de estado, num Postgres real.
 - [ ] Foto no formato WebP para os navegadores que aceitam (ainda menor que JPG), com JPG de reserva.
 - [ ] Recorte da foto (quadrado ou círculo) na hora do envio, no navegador.
-- [ ] Na tela de lançar pedido do garçom, botão "repetir a última rodada" (mesmos itens de um pedido anterior da mesa).
 - [ ] Teto de pedidos por minuto configurável pelo dono (hoje é fixo em 8 por mesa).
 - [ ] Destino por prato, além do da categoria (ex.: caipirinha na categoria Petiscos indo para o bar).
 - [ ] Mais filas configuráveis (ex.: sobremesas, churrasqueira), não só cozinha e bar.
@@ -32,11 +31,12 @@ Base do plano: cardápio com pedido na mesa (MVP), depois prato na mesa em 3D (f
 - [ ] Grupos de opções obrigatórias (ex.: ponto da carne, escolha de molho) com mínimo e máximo, além dos adicionais livres.
 - [ ] Vendas: adicionais mais pedidos e quanto rendem no dia.
 - [ ] Avisar o cliente quando o preço de um prato do carrinho mudou desde que ele escolheu (hoje o total só se atualiza).
-- [ ] Mesmo aviso de "acabou" na tela de lançar pedido do garçom, que hoje só descobre no envio.
 - [ ] Guardar a hora da última faxina no banco, para valer entre servidores (hoje fica na memória de cada um).
 - [ ] Mostrar ao dono quanto espaço as fotos e modelos ocupam.
 - [ ] Sinônimos da busca editáveis pelo dono (cada restaurante tem suas gírias, como "breja" ou "tira-gosto").
 - [ ] Busca tolerante a um erro de digitação ("parmegina" acha "parmegiana").
+- [ ] Guardar os ids dos adicionais no item do pedido (hoje só os nomes, separados por vírgula; um adicional com vírgula no nome não volta ao repetir a rodada).
+- [ ] Cliente repetir a última rodada pelo próprio celular ("mais uma igual").
 - [ ] Tempo de preparo por prato medido por item (a cozinha marca cada prato pronto), não pelo pedido inteiro.
 - [ ] Aviso na cozinha quando um pedido passa do tempo médio daquele prato.
 - [ ] Tempo real com Server-Sent Events ou Supabase Realtime no lugar da consulta a cada 3 segundos.

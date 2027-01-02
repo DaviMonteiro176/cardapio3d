@@ -131,6 +131,7 @@ try {
   conferir("garçom abre a tela de lançar pedido", telaGarcom.status === 200 && telaGarcom.texto.includes("direto para a cozinha"));
   const lancado = await req("POST", "/api/equipe/bar-demo/acao", { acao: "lancar_pedido", mesa: 3, itens: [{ pratoId: 6, quantidade: 1 }] });
   conferir("pedido do garçom vai direto para a cozinha", lancado.json?.status === "recebido", lancado.texto);
+  conferir("garçom pode repetir a última rodada", (await req("GET", "/equipe/bar-demo/mesa/3")).texto.includes("Repetir a última rodada"));
 
   const mover = await req("POST", "/api/equipe/bar-demo/acao", { acao: "mover_prato", pratoId: 2, direcao: "subir" });
   conferir("dono reordena prato", mover.status === 200, mover.texto);

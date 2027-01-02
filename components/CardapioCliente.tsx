@@ -18,7 +18,8 @@ type Props = {
   mesa: number;
   categorias: Categoria[];
   /** Quando o garçom lança o pedido pela tela dele: vai direto para a cozinha. */
-  modoGarcom?: { slug: string };
+  /** Tela do garçom: envia pela equipe; ultimaRodada enche o carrinho com o último envio da mesa. */
+  modoGarcom?: { slug: string; ultimaRodada?: ItemSalvo[] };
 };
 
 export function iniciais(nome: string): string {
@@ -101,7 +102,6 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
   async function abrirCarrinho() {
     setVerCarrinho(true);
     setAvisoEsgotado(null);
-    if (modoGarcom) return;
     try {
       const res = await fetch(`/api/mesa/${token}/cardapio`, { cache: "no-store" });
       if (!res.ok) return;
@@ -115,6 +115,14 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
     } catch {
       // Sem rede agora: o envio confere de novo no servidor.
     }
+  }
+
+  /** Garçom: põe no carrinho o último envio da mesa, com o que ainda está disponível. */
+  function repetirRodada() {
+    const { carrinho: rodada, removidos } = restaurarCarrinho(modoGarcom?.ultimaRodada ?? [], categorias);
+    setCarrinho(rodada);
+    setAvisoEsgotado(removidos.length > 0 ? `Ficou de fora porque acabou: ${removidos.join(", ")}.` : null);
+    setVerCarrinho(true);
   }
 
   const itens = useMemo(() => [...carrinho.values()], [carrinho]);
@@ -194,7 +202,16 @@ export default function CardapioCliente({ token, restaurante, mesa, categorias, 
         <span className="selo destaque">Mesa {mesa}</span>
       </div>
       {modoGarcom ? (
-        <p className="aviso pequeno">Pedido lançado pelo garçom: vai direto para a cozinha, sem aprovação.</p>
+        <>
+          <p className="aviso pequeno">Pedido lançado pelo garçom: vai direto para a cozinha, sem aprovação.</p>
+          {(modoGarcom.ultimaRodada?.length ?? 0) > 0 && (
+            <p>
+              <button type="button" onClick={repetirRodada}>
+                Repetir a última rodada
+              </button>
+            </p>
+          )}
+        </>
       ) : (
         <p className="pequeno">
           <Link href={`/m/${token}/pedido`}>Acompanhar pedidos e conta da mesa</Link>

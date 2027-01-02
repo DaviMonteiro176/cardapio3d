@@ -176,6 +176,48 @@ describe("carrinho guardado na aba", async () => {
   });
 });
 
+describe("garçom repete a última rodada", async () => {
+  const { rodadaParaCarrinho, restaurarCarrinho } = await import("@/components/carrinho");
+  const { ultimaRodada } = await import("@/lib/pedidos");
+
+  it("traz só o último envio, com adicionais pelo nome e o mesmo prato somado", async () => {
+    const bacon = adicional("Batata frita", "Cheddar e bacon");
+    const batata = pratos["Batata frita"].id;
+    const suco = pratos["Suco de laranja"].id;
+    const primeiro = await criarPedido(db, "demo-mesa-3", { itens: [{ pratoId: pratos["Tropeiro"].id, quantidade: 1 }] });
+    await executarAcao(db, restauranteId, { acao: "aprovar_mesa", sessaoId: primeiro.sessaoId });
+    await db.query("UPDATE pedidos SET criado_em = now() - interval '20 minutes' WHERE sessao_id = $1", [primeiro.sessaoId]);
+    // Rodada com prato da cozinha e bebida do bar: vira dois pedidos com a mesma hora.
+    await criarPedido(db, "demo-mesa-3", {
+      itens: [
+        { pratoId: batata, quantidade: 1, adicionais: [bacon], observacao: "bem passada" },
+        { pratoId: suco, quantidade: 2 },
+      ],
+    });
+    const linhas = await ultimaRodada(db, primeiro.sessaoId);
+    expect(linhas.map((l) => l.nome).sort()).toEqual(["Batata frita", "Suco de laranja"]);
+    const cardapio = await buscarCardapio(db, restauranteId);
+    const salvo = rodadaParaCarrinho(linhas, cardapio);
+    expect(salvo.find((i) => i.pratoId === batata)).toMatchObject({ quantidade: 1, observacao: "bem passada", adicionais: [bacon] });
+    // Se o suco acabou desde então, ele fica de fora ao montar o carrinho.
+    await executarAcao(db, restauranteId, { acao: "alternar_prato", pratoId: suco });
+    const r = restaurarCarrinho(salvo, await buscarCardapio(db, restauranteId));
+    expect([...r.carrinho.keys()]).toEqual([batata]);
+    expect(r.removidos).toEqual(["Suco de laranja"]);
+    await executarAcao(db, restauranteId, { acao: "alternar_prato", pratoId: suco });
+    expect(
+      rodadaParaCarrinho(
+        [
+          { prato_id: suco, nome: "Suco de laranja", quantidade: 1, observacao: "", adicionais: "" },
+          { prato_id: suco, nome: "Suco de laranja", quantidade: 2, observacao: "", adicionais: "" },
+          { prato_id: null, nome: "Prato apagado", quantidade: 1, observacao: "", adicionais: "" },
+        ],
+        cardapio,
+      ),
+    ).toEqual([{ pratoId: suco, nome: "Suco de laranja", quantidade: 3, observacao: "", adicionais: [] }]);
+  });
+});
+
 describe("busca no cardápio do cliente", async () => {
   const { filtrarCardapio } = await import("@/components/carrinho");
 

@@ -278,6 +278,23 @@ export async function anexarItens<T extends { id: number }>(
 }
 
 /** O que o cliente vê no celular: situação da mesa, pedidos e conta. */
+export type ItemDaRodada = { prato_id: number | null; nome: string; quantidade: number; observacao: string; adicionais: string };
+
+/**
+ * Itens do último envio da mesa (as partes da cozinha e do bar têm a mesma hora),
+ * sem o que foi recusado. Serve para o garçom repetir a rodada.
+ */
+export async function ultimaRodada(db: Db, sessaoId: number): Promise<ItemDaRodada[]> {
+  return db.query<ItemDaRodada>(
+    `SELECT i.prato_id, i.nome, i.quantidade, i.observacao, i.adicionais
+       FROM itens_pedido i JOIN pedidos p ON p.id = i.pedido_id
+      WHERE p.sessao_id = $1 AND p.status <> 'recusado'
+        AND p.criado_em = (SELECT MAX(criado_em) FROM pedidos WHERE sessao_id = $1 AND status <> 'recusado')
+      ORDER BY i.id`,
+    [sessaoId],
+  );
+}
+
 export async function situacaoDaMesa(db: Db, token: string) {
   const mesa = await buscarMesa(db, token);
   const sessao = await sessaoAtiva(db, mesa.id);

@@ -2,6 +2,15 @@
 
 Registro de cada rodada de trabalho, mais recente no topo.
 
+## 02/01/2027, 15h40 (rodada 33): garçom repete a última rodada
+
+- Feito: na tela de lançar pedido, o garçom tem "Repetir a última rodada", que enche o carrinho com o último envio da mesa (prato e bebida do mesmo envio juntos, sem o que foi recusado), com adicionais e observações. O que acabou desde então fica de fora, com aviso.
+- Feito: `ultimaRodada` em lib/pedidos.ts e `rodadaParaCarrinho` em components/carrinho.ts. Os adicionais voltam pelo nome, porque o pedido guarda os nomes.
+- Feito: a conferência do carrinho da rodada 30 ("acabou enquanto você escolhia") agora vale também na tela do garçom.
+- Revisão (banco): a busca da última rodada usa os índices de pedidos por sessão e de itens por pedido, que já existiam. Nada errado encontrado.
+- Testes: 132 passando (1 novo), teste de fumaça com 1 verificação nova, build ok.
+- Próximo: medir o USDZ.
+
 ## 02/01/2027, 12h40 (rodada 32): busca por adicional e sinônimos
 
 - Feito: a busca do cardápio do cliente também olha os adicionais ("bacon" acha a Batata frita) e aceita sinônimos simples: refri e refrigerante; cerva, breja, chope e cerveja; petisco, porção e tira-gosto; bife e filé; batatinha e batata; água. Todas as palavras continuam precisando aparecer, então "refri laranja" não acha nada.
